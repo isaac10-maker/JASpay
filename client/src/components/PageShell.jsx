@@ -2,9 +2,7 @@ import { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import jaspayWordmark from '../assets/images/logos/jaspay-wordmark.png';
-import BackgroundRotation from './BackgroundRotation';
 import MenuMarquee from './MenuMarquee';
-import FloatingElements from './FloatingElements';
 
 /**
  * PageShell — squelette commun aux pages de l'application.
@@ -47,12 +45,10 @@ export default function PageShell({ children, maxWidth = 'max-w-7xl' }) {
       className="min-h-screen text-white relative overflow-x-clip"
       style={{ '--back-top': '6.5rem' }}
     >
-      {/* Fonds communs : scènes sportives en rotation (5 min) + objets flottants.
-          Montés ici plutôt que dans chaque page, pour que toute l'application
-          partage le même univers visuel. Sans ce montage, ces deux composants
-          existaient dans le dépôt mais ne s'affichaient jamais. */}
-      <BackgroundRotation />
-      <FloatingElements />
+      {/* Le décor de fond (scènes sportives + objets flottants) n'est plus monté
+          ici : il est réservé à l'accueil, à la connexion et à l'inscription, via
+          <PageDecor />. Sur Dépôt, Retrait, Mes transactions et Mes numéros il
+          n'apparaît plus — ces écrans demandent de la concentration. */}
 
       <nav className="sticky top-0 z-50">
         {/* Bandeau défilant : messages définis par l'admin, sinon messages du jour */}

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../hooks/useAuth';
 import { supabase } from '../lib/supabase';
 import PageShell from '../components/PageShell';
+import PageDecor from '../components/PageDecor';
 import jaspayMark from '../assets/images/logos/jaspay-mark.png';
 
 export default function Dashboard() {
@@ -72,6 +73,7 @@ export default function Dashboard() {
 
   return (
     <PageShell>
+      <PageDecor />
       {/* Hero Section */}
       <header className="relative z-10 pt-10 sm:pt-14 pb-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
         <div className="text-center">

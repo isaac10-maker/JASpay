@@ -69,8 +69,11 @@ export default function BackgroundRotation() {
           key={scene.id}
           src={scene.src}
           alt=""
-          loading={i === 0 ? 'eager' : 'lazy'}
+          // Toutes les scènes sont différées : le décor ne doit rien coûter au
+          // premier écran. Aucune image lourde n'est chargée en priorité.
+          loading="lazy"
           decoding="async"
+          fetchPriority="low"
           className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-[1200ms] ease-in-out ${
             !reducedMotion && i === currentIndex ? 'scene-kenburns' : ''
           }`}

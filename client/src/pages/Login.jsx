@@ -7,7 +7,7 @@ import PasswordToggle from '../components/PasswordToggle';
 import GoogleButton from '../components/GoogleButton';
 import ResendConfirmation from '../components/ResendConfirmation';
 import jaspayMark from '../assets/images/logos/jaspay-mark.png';
-import BackgroundRotation from '../components/BackgroundRotation';
+import PageDecor from '../components/PageDecor';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -71,7 +71,7 @@ export default function Login() {
 
   return (
     <>
-      <BackgroundRotation />
+      <PageDecor />
       <div className="min-h-screen flex items-center justify-center px-4">
       <div className="relative z-10 max-w-md w-full glass-panel p-8 md:p-12">
         {/* Header */}
