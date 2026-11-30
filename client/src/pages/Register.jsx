@@ -3,9 +3,11 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { messageErreurAuth } from '../utils/authErrors';
 import PasswordToggle from '../components/PasswordToggle';
+import PasswordChecklist from '../components/PasswordChecklist';
+import PageDecor from '../components/PageDecor';
+import { checkPassword, PASSWORD_MIN_LENGTH, PASSWORD_RULES_MESSAGE } from '../utils/passwordRules';
 import GoogleButton from '../components/GoogleButton';
 import ResendConfirmation from '../components/ResendConfirmation';
-import PageDecor from '../components/PageDecor';
 
 export default function Register() {
   const [email, setEmail] = useState('');
@@ -25,8 +27,8 @@ export default function Register() {
       setError("Vous devez accepter les conditions d'utilisation et la politique de confidentialité.");
       return;
     }
-    if (password.length < 8) {
-      setError('Le mot de passe doit contenir au moins 8 caractères.');
+    if (!checkPassword(password).valid) {
+      setError(PASSWORD_RULES_MESSAGE);
       return;
     }
     if (password !== confirmPassword) {
@@ -149,10 +151,10 @@ export default function Register() {
             <PasswordToggle
               value={password}
               onChange={setPassword}
-              placeholder="8 caractères minimum"
+              placeholder={`${PASSWORD_MIN_LENGTH} caractères minimum`}
               autoComplete="new-password"
               required
-              minLength={8}
+              minLength={PASSWORD_MIN_LENGTH}
               disabled={loading}
             />
           </div>
@@ -165,10 +167,12 @@ export default function Register() {
               placeholder="••••••••"
               autoComplete="new-password"
               required
-              minLength={8}
+              minLength={PASSWORD_MIN_LENGTH}
               disabled={loading}
             />
           </div>
+
+          <PasswordChecklist password={password} />
 
           <div className="flex items-start gap-3">
             <input
@@ -187,7 +191,7 @@ export default function Register() {
           <button
             type="submit"
             className="btn-primary w-full"
-            disabled={loading || !termsAccepted}
+            disabled={loading || !termsAccepted || !checkPassword(password).valid}
           >
             {loading ? 'Création en cours...' : 'Créer mon compte'}
           </button>
