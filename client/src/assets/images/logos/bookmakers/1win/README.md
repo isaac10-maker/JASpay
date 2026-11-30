@@ -1,16 +1,37 @@
 # 1Win — Logo bookmaker
 
-## Statut : EMPLACEMENT TEMPORAIRE — LOGO OFFICIEL MANQUANT
+## Statut : FICHIER OFFICIEL PRÉSENT, NON AFFICHÉ
 
-Ce répertoire est réservé au logo officiel de 1Win.
+Le fichier `1win.png` présent dans ce répertoire est un logo officiel de la
+marque. Il **n'est pas affiché** dans l'interface.
 
-**Règle absolue :** aucun dessin, aucune imitation, aucun faux logo ne doit être placé ici. Le logo doit être récupéré dans sa version officielle depuis une source fiable (site officiel de 1Win ou dépôt de marques reconnu), au format PNG transparent.
+## Pourquoi
 
-### Fichier attendu
-- `1win.png` — Logo officiel 1Win, PNG transparent, dimensions recommandées : 300 × 120 px
+Aucune autorisation écrite du propriétaire de la marque n'a été fournie pour sa
+reproduction sur la plateforme JASpay. Tant que cette autorisation n'existe pas,
+le composant `client/src/components/BrandLogo.jsx` affiche un **badge neutre** :
+une pastille aux couleurs du thème portant le nom « 1Win » en texte.
 
-### Pages affectées
-- `client/src/pages/Deposit.jsx` — sélecteur de bookmaker (étape 1)
+Le passage à l'affichage des logos officiels se fait par un seul drapeau :
 
-### Prochaine étape
-Une fois le logo officiel récupéré, le placer ici sous le nom `1win.png`. Ce fichier README sera alors supprimé.
+```js
+// client/src/components/BrandLogo.jsx
+export const USE_OFFICIAL_LOGOS = false;   // passer à true après autorisation écrite
+```
+
+## Ce qui est interdit
+
+Aucun dessin, aucune imitation, aucun faux logo ne doit être produit pour
+remplacer le logo officiel. Le badge neutre se contente d'écrire le nom : il ne
+reproduit aucun élément graphique de la marque.
+
+## Pages concernées
+
+- `client/src/pages/Deposit.jsx` — sélecteur de bookmaker et d'opérateur
+- `client/src/pages/Withdraw.jsx` — sélecteur de bookmaker et d'opérateur
+
+## Pour activer l'affichage
+
+1. Obtenir l'autorisation écrite du propriétaire de la marque.
+2. Archiver ce document dans le dossier de conformité du projet.
+3. Passer `USE_OFFICIAL_LOGOS` à `true`, puis mettre à jour ce README.

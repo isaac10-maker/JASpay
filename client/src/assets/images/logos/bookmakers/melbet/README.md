@@ -1,21 +1,37 @@
-# melbet — Logo officiel manquant
+# MelBet — Logo bookmaker
 
-## Statut : PLACEHOLDER — IMAGE NON FOURNIE
+## Statut : FICHIER OFFICIEL PRÉSENT, NON AFFICHÉ
 
-Le fichier `melbet.png` attendu ici **n'a pas été fourni**. Le fichier trouvé dans
-`image-search/` n'est pas un logo exploitable :
+Le fichier `melbet.png` présent dans ce répertoire est un logo officiel de la
+marque. Il **n'est pas affiché** dans l'interface.
 
-- \`melbet-logo-officiel-png-transparent-1.jpg\` : photographie d une façade de boutique Melbet, pas un logo.
+## Pourquoi
 
+Aucune autorisation écrite du propriétaire de la marque n'a été fournie pour sa
+reproduction sur la plateforme JASpay. Tant que cette autorisation n'existe pas,
+le composant `client/src/components/BrandLogo.jsx` affiche un **badge neutre** :
+une pastille aux couleurs du thème portant le nom « MelBet » en texte.
 
+Le passage à l'affichage des logos officiels se fait par un seul drapeau :
 
-Aucun logo n'a donc été fabriqué ni approximé : `BrandLogo.jsx` renvoie `null`
-pour cette marque et l'interface retombe sur le nom en texte.
+```js
+// client/src/components/BrandLogo.jsx
+export const USE_OFFICIAL_LOGOS = false;   // passer à true après autorisation écrite
+```
 
-## Ce qui est attendu
+## Ce qui est interdit
 
-- `melbet.png` — logo officiel, PNG transparent, largeur ≥ 300 px.
+Aucun dessin, aucune imitation, aucun faux logo ne doit être produit pour
+remplacer le logo officiel. Le badge neutre se contente d'écrire le nom : il ne
+reproduit aucun élément graphique de la marque.
 
-## Fourni et intégré
+## Pages concernées
 
-- `1xbet.png` (détouré), `1win.png` (détouré), `mixx-by-yas.png` (détouré).
+- `client/src/pages/Deposit.jsx` — sélecteur de bookmaker et d'opérateur
+- `client/src/pages/Withdraw.jsx` — sélecteur de bookmaker et d'opérateur
+
+## Pour activer l'affichage
+
+1. Obtenir l'autorisation écrite du propriétaire de la marque.
+2. Archiver ce document dans le dossier de conformité du projet.
+3. Passer `USE_OFFICIAL_LOGOS` à `true`, puis mettre à jour ce README.
