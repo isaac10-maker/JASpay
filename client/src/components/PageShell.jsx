@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import jaspayWordmark from '../assets/images/logos/jaspay-wordmark.png';
+import jaspayLogoIcon from '../assets/images/logos/jaspay-logo-icon.png';
 import MenuMarquee from './MenuMarquee';
 
 /**
@@ -56,15 +56,21 @@ export default function PageShell({ children, maxWidth = 'max-w-7xl' }) {
         <div className="bg-space-900/80 backdrop-blur-md border-b border-white/10">
           <div className={`${maxWidth} mx-auto px-4 sm:px-6 lg:px-8`}>
             <div className="flex items-center justify-between h-16 gap-3">
-              {/* Logo officiel */}
-              <Link to="/" className="flex items-center gap-2.5 shrink-0">
+              {/* Logo officiel : icône fournie (jaspay-logo-icon.png, 64x35),
+                  intégrée dans la barre existante. Le libellé texte prend le
+                  relais sur les très petits écrans. */}
+              <Link to="/" className="flex items-center gap-2 shrink-0" aria-label="JASpay — Accueil">
                 <img
-                  src={jaspayWordmark}
+                  src={jaspayLogoIcon}
                   alt="JASpay"
-                  className="h-7 w-auto drop-shadow-[0_0_14px_rgba(14,165,233,0.35)]"
-                  width="126"
-                  height="20"
+                  className="h-6 sm:h-7 w-auto drop-shadow-[0_0_14px_rgba(14,165,233,0.35)]"
+                  width="64"
+                  height="35"
+                  decoding="async"
                 />
+                <span className="hidden sm:inline text-base font-semibold tracking-tight text-white">
+                  JASpay
+                </span>
               </Link>
 
               {/* Liens — desktop */}
