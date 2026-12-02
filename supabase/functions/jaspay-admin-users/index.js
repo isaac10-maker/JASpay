@@ -597,12 +597,20 @@ async function handler(req) {
       const validRoles = ['super_admin', 'admin', 'agent', 'moderator', 'user'];
       if (!validRoles.includes(role)) {
         return new Response(
-          JSON.stringify({ error: 'Rôle invalide' }),
+          JSON.stringify({ error: 'Rôle invalide', code: 'INVALID_ROLE' }),
           { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }
 
-      // Appel de la fonction PostgreSQL atomique (toutes les vérifications côté serveur)
+      // La révocation est TOUTE entière décidée par la fonction PostgreSQL :
+      // révocation réelle du rôle, protections super_admin, verrouillage
+      // anti-concurrence, révocation des sessions et journalisation. L'Edge
+      // Function ne décide de rien et ne journalise pas : elle transmet, puis
+      // traduit le code d'erreur en statut HTTP.
+      //
+      // p_revoked_by = userId issu du JWT vérifié ci-dessus (jamais un champ du
+      // corps de requête). p_role est validé par la liste blanche ci-dessus et
+      // revalidé par la fonction SQL.
       const { data, error } = await supabaseAdmin.rpc('revoke_user_role_atomic', {
         p_target_user_id: targetUserId,
         p_role: role,
@@ -610,22 +618,113 @@ async function handler(req) {
       });
 
       if (error) {
+        console.error('[jaspay-admin-users] revoke_user_role_atomic:', error.message);
         return new Response(
           JSON.stringify({ error: 'Erreur lors de la révocation du rôle' }),
           { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }
 
-      if (!data || !data.success) {
-        const status = data?.error_code === 'LAST_SUPER_ADMIN' || data?.error_code === 'SELF_REVOKE_SUPER_ADMIN' ? 400 : 403;
+      // supabase-js renvoie un tableau pour une fonction RETURNS TABLE : on
+      // accepte les deux formes, et l'absence de ligne est traitée comme un
+      // échec — jamais comme un succès.
+      const result = Array.isArray(data) ? data[0] : data;
+
+      if (!result || result.success !== true) {
+        const code = result?.error_code || 'UNKNOWN_ERROR';
+
+        // 400 : la demande est compréhensible mais refusée par une règle métier.
+        // 403 : l'appelant n'a pas le droit d'effectuer cette révocation.
+        // 404 : le rôle visé n'existe pas.
+        // 503 : révocation temporairement désactivée (rollback fail-closed).
+        const STATUS_BY_CODE = {
+          INVALID_ROLE: 400,
+          INVALID_ARGUMENT: 400,
+          LAST_SUPER_ADMIN: 400,
+          SELF_REVOKE_SUPER_ADMIN: 400,
+          ROLE_NOT_FOUND: 404,
+          INSUFFICIENT_ROLE: 403,
+          CANNOT_REVOKE_SUPER_ADMIN: 403,
+          IDENTITY_MISMATCH: 403,
+          CALLER_INACTIVE: 403,
+          TEMPORARILY_DISABLED: 503,
+        };
+        const status = STATUS_BY_CODE[code] || 500;
+
+        // Message clair pour le cas 503 : l'interface doit afficher autre
+        // chose qu'une erreur technique, et surtout NE JAMAIS laisser croire
+        // que la révocation a eu lieu.
+        // Guillemets doubles volontairement : aucune séquence d'antislash
+        // dans cette chaîne, pour éviter toute ambiguïté de déploiement.
+        const message =
+          code === 'TEMPORARILY_DISABLED'
+            ? "La révocation de rôle est temporairement désactivée. Aucune modification n'a été effectuée. Contactez le super administrateur."
+            : result?.error_message || 'Révocation refusée';
+
         return new Response(
-          JSON.stringify({ error: data?.error_message || 'Révocation refusée', code: data?.error_code }),
+          JSON.stringify({ error: message, code }),
           { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }
 
+      // -----------------------------------------------------------------------
+      // Défense en profondeur contre le faux succès.
+      //
+      // Le SQL dit success = true. Ce n'est pas une preuve suffisante : si la
+      // base portait encore l'ancienne fonction no-op, elle renverrait
+      // exactement la même chose sans avoir rien supprimé. On RELIT donc
+      // user_roles pour vérifier que la ligne a réellement disparu.
+      //
+      // Coût : une requête indexée sur (user_id, role), après une écriture.
+      // Bénéfice : l'interface ne peut plus jamais annoncer une révocation
+      // qui n'a pas eu lieu.
+      // -----------------------------------------------------------------------
+      const { data: stillThere, error: verifyError } = await supabaseAdmin
+        .from('user_roles')
+        .select('id')
+        .eq('user_id', targetUserId)
+        .eq('role', role)
+        .maybeSingle();
+
+      if (verifyError) {
+        console.error(
+          '[jaspay-admin-users] vérification post-révocation impossible:',
+          verifyError.message
+        );
+        return new Response(
+          JSON.stringify({
+            error: "Révocation non vérifiable : aucune modification n'est confirmée.",
+            code: 'REVOCATION_UNVERIFIED',
+          }),
+          { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+
+      if (stillThere) {
+        console.error(
+          '[jaspay-admin-users] FAUX SUCCÈS DÉTECTÉ : le rôle ' +
+            role + ' est toujours présent pour ' + targetUserId +
+            ' alors que la fonction SQL a renvoyé success = true.'
+        );
+        return new Response(
+          JSON.stringify({
+            error: "La révocation n'a pas pris effet. Aucune modification n'est confirmée.",
+            code: 'REVOCATION_NOT_EFFECTIVE',
+          }),
+          { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+
+      // Journalisation : faite par la fonction SQL, dans la même transaction.
+      // Ne PAS appeler logAdminAction() ici, cela créerait une seconde ligne
+      // d'audit pour une seule action.
+
       return new Response(
-        JSON.stringify({ success: true }),
+        JSON.stringify({
+          success: true,
+          role,
+          user_id: targetUserId,
+        }),
         { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
