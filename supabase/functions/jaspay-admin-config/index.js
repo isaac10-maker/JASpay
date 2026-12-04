@@ -130,7 +130,22 @@ async function handler(req) {
     .from('admin_sessions')
     .select('id, revoked_at, expires_at, last_activity')
     .eq('admin_user_id', userId)
-    .eq('revoked_at', null)
+    // is(), et surtout PAS eq(..., null). supabase-js serialise eq('col', null)
+    // en col=eq.null, que PostgREST transmet a PostgreSQL comme la chaine
+    // "null". Sur une colonne timestamptz, cela remonte 22007 (invalid input
+    // syntax for type timestamp with time zone) et donc un HTTP 400. La
+    // documentation du SDK le dit explicitement : "Using the eq() filter
+    // doesn't work when filtering for null. Instead, you need to use is()."
+    //
+    // Consequence en production : la recherche de session ouverte echouait
+    // TOUJOURS, une nouvelle session etait ouverte a chaque appel, et
+    // admin_sessions grossissait sans limite. Constat au 2026-12-04 :
+    // 22 lignes pour 4 sessions reellement ouvertes.
+    .is('revoked_at', null)
+    // expires_at > now() : une session EXPIREE n'est pas une session ouverte.
+    // Sans cette borne, la session la plus recente etait retenue meme perimee,
+    // son last_activity etait mis a jour, et aucune session fraiche n'etait
+    // ouverte : l'appelant restait bloque sur une session morte.
     .gt('expires_at', new Date().toISOString())
     .order('last_activity', { ascending: false })
     .limit(1)
