@@ -35,7 +35,7 @@ const getSupabaseUrl = () => {
 export async function invokeEdge(functionName, path, method = 'GET', body = null) {
   const supabaseUrl = getSupabaseUrl();
   if (!supabaseUrl) {
-    return { data: null, error: { message: 'VITE_SUPABASE_URL manquante' } };
+    return { data: null, error: { message: 'VITE_SUPABASE_URL manquante', status: 0 } };
   }
 
   // Récupérer la session actuelle pour le token JWT
@@ -74,17 +74,39 @@ export async function invokeEdge(functionName, path, method = 'GET', body = null
     }
 
     if (!res.ok) {
+      // Les Edge Function de JASpay repondent aux erreurs avec le champ
+      // `error` (37 reponses de ce type dans jaspay-admin-users, 21 dans
+      // jaspay-admin-config, aucune avec `message`). Les appelants lisent
+      // `err.message` : sans normalisation, tout message metier de l'Edge
+      // etait remplace par un generique, et le detail de l'erreur etait perdu.
+      //
+      // On expose donc les deux champs et on ajoute `status`, indispensable aux
+      // pages qui doivent distinguer un 401/403 (session invalide, retour au
+      // login) d'une erreur metier.
+      const corps = data && typeof data === 'object' ? data : {};
+      const message =
+        corps.error ||
+        corps.message ||
+        `Erreur HTTP ${res.status}`;
+
       return {
         data: null,
-        error: data || { message: `Erreur HTTP ${res.status}` },
+        error: { ...corps, message, status: res.status },
       };
     }
 
     return { data, error: null };
   } catch (err) {
+    // Echec reseau : pas de statut HTTP. `status: 0` permet a l'appelant de
+    // distinguer une panne de reseau d'un refus d'autorisation, et evite
+    // qu'une page traite une absence de reponse comme un 401 et deconnecte
+    // l'utilisateur a tort.
     return {
       data: null,
-      error: { message: err.message || 'Erreur lors de l\'appel Edge Function' },
+      error: {
+        message: err.message || 'Erreur lors de l\'appel Edge Function',
+        status: 0,
+      },
     };
   }
 }

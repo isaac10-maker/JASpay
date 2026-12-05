@@ -17,6 +17,7 @@ import TransactionDetail from './pages/TransactionDetail';
 import AdminLayout from './pages/AdminLayout';
 import AdminDashboard from './pages/AdminDashboard';
 import AdminUsers from './pages/AdminUsers';
+import AdminAgents from './pages/AdminAgents';
 import AdminTransactions from './pages/AdminTransactions';
 import AdminConfig from './pages/AdminConfig';
 import AdminAnnouncements from './pages/AdminAnnouncements';
@@ -64,6 +65,7 @@ export default function App() {
               <Route element={<AdminLayout />}>
                 <Route path="admin" element={<AdminDashboard />} />
                 <Route path="admin/users" element={<AdminUsers />} />
+                <Route path="admin/agents" element={<AdminAgents />} />
                 <Route path="admin/transactions" element={<AdminTransactions />} />
                 <Route path="admin/config" element={<AdminConfig />} />
                 <Route path="admin/announcements" element={<AdminAnnouncements />} />
