@@ -5,6 +5,7 @@ import { usePaymentConfig } from '../hooks/usePaymentConfig';
 import BackButton from '../components/BackButton';
 import PageShell from '../components/PageShell';
 import { bloquerTouchesNumeriques, nettoyerSaisieNumerique } from '../utils/numericInput';
+import { invaliderDependants, peutAllerA, validerEtape } from '../utils/stepValidation';
 import BrandLogo, { findBrand } from '../components/BrandLogo';
 
 const STEPS = {
@@ -35,6 +36,10 @@ export default function Withdraw() {
   const [step, setStep] = useState(STEPS.BOOKMAKER);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  // Message d'invalidation rattache a un champ ; distinct des echecs serveur.
+  const [erreurChamp, setErreurChamp] = useState(null);
+  // Plus haut index atteint : borne la navigation, interdit de sauter une etape.
+  const [indexMaxAtteint, setIndexMaxAtteint] = useState(0);
 
   // Meme hook que Deposit.jsx : les trois chargeurs etaient dupliques.
   // `direction = withdrawal` : l'operateur peut ne pas supporter les retraits,
@@ -66,8 +71,12 @@ export default function Withdraw() {
 
   const handleBookmakerChange = (e) => {
     const id = e.target.value;
-    setForm((prev) => ({ ...prev, bookmaker_id: id }));
-    loadPaymentMethods(id);
+    // L'operateur depend du bookmaker : on l'invalide, ainsi que la reference
+    // et la preuve qui en decoulent. Compte, montant et telephone sont gardes.
+    setForm((prev) => invaliderDependants({ ...prev, bookmaker_id: id }, 'bookmaker_id'));
+    setErreurChamp(null);
+    setIndexMaxAtteint(0);
+    if (id) loadPaymentMethods(id);
   };
 
   // Retourne la reference generee, ou null en cas d'echec.
@@ -237,8 +246,51 @@ export default function Withdraw() {
     );
   }
 
+  // Le retrait N'EXIGE PAS de preuve de paiement (l'utilisateur recoit de
+  // l'argent, il n'en envoie pas) : `preuveRequise` et `regleInconnue` ne
+  // s'appliquent pas ici et ne sont pas transmis.
+  const contexteValidation = {
+    bookmakers,
+    paymentMethods,
+    methodsLoading,
+    preuveRequise: false,
+    regleInconnue: false,
+  };
+
+  const focusChamp = (champ) => {
+    if (!champ || typeof document === 'undefined') return;
+    const el = document.querySelector(`[name="${champ}"]`);
+    if (el && typeof el.focus === 'function') {
+      el.focus();
+      if (typeof el.scrollIntoView === 'function') {
+        el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+    }
+  };
+
+  // Meme verrou que le depot : on n'avance que si l'etape courante est valide,
+  // et jamais au-dela de l'etape deja atteinte.
   const goToStep = (index) => {
-    setStep(STEP_ORDER[Math.max(0, Math.min(STEP_ORDER.length - 1, index))]);
+    const cible = Math.max(0, Math.min(STEP_ORDER.length - 1, index));
+    const courantIndex = STEP_ORDER.indexOf(step);
+    const avance = cible > courantIndex;
+
+    if (avance) {
+      if (cible > indexMaxAtteint + 1) return;
+      const probleme = validerEtape(step, form, contexteValidation);
+      if (probleme) {
+        setErreurChamp(probleme);
+        setError('');
+        focusChamp(probleme.champ);
+        return;
+      }
+      setErreurChamp(null);
+      setIndexMaxAtteint((prev) => Math.max(prev, cible));
+    } else {
+      setErreurChamp(null);
+    }
+
+    setStep(STEP_ORDER[cible]);
   };
 
   return (
@@ -255,17 +307,27 @@ export default function Withdraw() {
           <div className="mt-4 md:mt-0 w-full md:w-auto flex">
             {STEP_ORDER.map((s, i) => (
               <div key={s} className="flex items-center gap-2">
-                <div
-                  className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-colors ${
-                    step === s
-                      ? 'bg-electric-500 text-white'
-                      : i < currentStepIndex
-                        ? 'bg-success-600 text-white'
-                        : 'bg-white/15 text-gray-400'
-                  }`}
-                >
-                  {i + 1}
-                </div>
+                {(() => {
+                  const accessible = peutAllerA(currentStepIndex, indexMaxAtteint)(i);
+                  return (
+                    <div
+                      onClick={() => { if (accessible) goToStep(i); }}
+                      aria-disabled={!accessible}
+                      title={accessible ? undefined : 'Complétez les étapes précédentes'}
+                      className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-colors ${
+                        step === s
+                          ? 'bg-electric-500 text-white'
+                          : i < currentStepIndex
+                            ? 'bg-success-600 text-white'
+                            : accessible
+                              ? 'bg-white/25 text-white cursor-pointer hover:bg-white/35'
+                              : 'bg-white/15 text-gray-400 cursor-not-allowed'
+                      }`}
+                    >
+                      {i + 1}
+                    </div>
+                  );
+                })()}
                 {i < STEP_ORDER.length - 1 && (
                   <div className={`h-px w-4 ${step === s ? 'bg-electric-500' : 'bg-white/20'}`} />
                 )}
@@ -355,6 +417,7 @@ export default function Withdraw() {
                 <label className="label-text">Identifiant de compte</label>
                 <input
                   type="text"
+                  name="bookmaker_account_id"
                   className="input-field"
                   placeholder="Ex: 123456789"
                   value={form.bookmaker_account_id}
@@ -383,6 +446,7 @@ export default function Withdraw() {
                     autoComplete="off"
                     className="input-field"
                     placeholder="0"
+                    name="amount"
                     value={form.amount}
                     onChange={(e) =>
                       setForm((prev) => ({ ...prev, amount: nettoyerSaisieNumerique(e.target.value) }))
@@ -434,7 +498,7 @@ export default function Withdraw() {
                   </p>
                 )}
                 {paymentMethods.map((m) => (
-                  <label key={m.id} className="flex items-center gap-3 cursor-pointer p-3 border rounded-lg hover:border-electric-500 hover:bg-white/10 transition-colors border-white/20">
+                  <label key={m.id} aria-label={m.provider.name} className="flex items-center gap-3 cursor-pointer p-3 border rounded-lg hover:border-electric-500 hover:bg-white/10 transition-colors border-white/20">
                     <input
                       type="radio"
                       name="payment_provider_id"
@@ -468,6 +532,7 @@ export default function Withdraw() {
                   type="tel"
                   className="input-field"
                   placeholder="+228 XX XX XX XX"
+                  name="phone_number"
                   value={form.phone_number}
                   onChange={(e) => setForm((prev) => ({ ...prev, phone_number: e.target.value }))}
                   required
@@ -506,6 +571,7 @@ export default function Withdraw() {
                     type="text"
                     className="input-field"
                     placeholder="Ex : Bobo-Dioulasso"
+                    name="withdrawal_city"
                     value={form.withdrawal_city}
                     onChange={(e) => setForm((prev) => ({ ...prev, withdrawal_city: e.target.value }))}
                     required
@@ -518,6 +584,7 @@ export default function Withdraw() {
                     type="text"
                     className="input-field"
                     placeholder="Nom du point choisi sur le bookmaker"
+                    name="withdrawal_point"
                     value={form.withdrawal_point}
                     onChange={(e) => setForm((prev) => ({ ...prev, withdrawal_point: e.target.value }))}
                     required
@@ -585,6 +652,15 @@ export default function Withdraw() {
                 </div>
               </div>
             </>
+          )}
+
+          {erreurChamp && (
+            <div role="alert" className="mt-6 p-3 rounded-lg bg-danger/20 border border-danger/40 text-danger text-sm flex items-start gap-2">
+              <svg className="w-4 h-4 shrink-0 mt-0.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v4m0 4h.01M10.3 3.9 2.6 17a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
+              </svg>
+              <span>{erreurChamp.message}</span>
+            </div>
           )}
 
           {/* Boutons de navigation */}

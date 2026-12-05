@@ -6,6 +6,7 @@ import { usePaymentConfig } from '../hooks/usePaymentConfig';
 import BackButton from '../components/BackButton';
 import PageShell from '../components/PageShell';
 import { bloquerTouchesNumeriques, nettoyerSaisieNumerique } from '../utils/numericInput';
+import { invaliderDependants, peutAllerA, validerEtape } from '../utils/stepValidation';
 import BrandLogo, { findBrand } from '../components/BrandLogo';
 import PaymentInstruction from '../components/PaymentInstruction';
 import ProofUpload from '../components/ProofUpload';
@@ -37,6 +38,13 @@ export default function Deposit() {
   const [step, setStep] = useState(STEPS.BOOKMAKER);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  // Message d'invalidation rattache a un champ precis. Il est distinct de
+  // `error`, qui reste reserve aux echecs serveur : un champ mal rempli n'est
+  // pas une panne, et un echec serveur n'est pas une faute de saisie.
+  const [erreurChamp, setErreurChamp] = useState(null);
+  // Plus haut index reellement atteint. Il borne la navigation : on peut
+  // revenir en arriere librement, jamais sauter vers une etape non validee.
+  const [indexMaxAtteint, setIndexMaxAtteint] = useState(0);
   // Vrai pendant le televersement de la preuve : le bouton de validation est
   // desactive, ce qui evite de soumettre un depot dont la preuve est encore
   // en cours d'envoi (et donc absente du bucket a l'arrivee cote serveur).
@@ -93,8 +101,15 @@ export default function Deposit() {
 
   const handleBookmakerChange = (e) => {
     const id = e.target.value;
-    setForm((prev) => ({ ...prev, bookmaker_id: id }));
-    loadPaymentMethods(id);
+    // Changer de bookmaker rend l'operateur choisi potentiellement invalide :
+    // on le reinitialise, ainsi que la reference et la preuve qui en dependent.
+    // Le compte, le montant et le telephone sont conserves.
+    setForm((prev) => invaliderDependants({ ...prev, bookmaker_id: id }, 'bookmaker_id'));
+    setErreurChamp(null);
+    setIndexMaxAtteint(0);
+    // La requete n'est lancee que si le bookmaker est reellement choisi : plus
+    // d'appel reseau sur un identifiant vide.
+    if (id) loadPaymentMethods(id);
   };
 
   // Retourne la reference generee, ou null en cas d'echec.
@@ -255,8 +270,61 @@ export default function Deposit() {
     );
   }
 
+  const contexteValidation = {
+    bookmakers,
+    paymentMethods,
+    methodsLoading,
+    preuveRequise,
+    regleInconnue,
+  };
+
+  // Place le focus sur le premier champ invalide, pour que l'utilisateur
+  // n'ait pas a chercher ce qui manque.
+  const focusChamp = (champ) => {
+    if (!champ || typeof document === 'undefined') return;
+    const el = document.querySelector(`[name="${champ}"]`);
+    if (el && typeof el.focus === 'function') {
+      el.focus();
+      if (typeof el.scrollIntoView === 'function') {
+        el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+    }
+  };
+
+  /**
+   * Navigation entre etapes.
+   *
+   * Avant : `setStep(STEP_ORDER[index])` sans aucune verification. On pouvait
+   * atteindre l'etape 4 sans bookmaker et l'etape 5 sans operateur, et
+   * l'utilisateur ne decouvrait ce qui manquait qu'a la derniere etape.
+   *
+   * Maintenant : avancer exige que l'etape courante soit valide, et l'index
+   * cible ne peut pas depasser celui deja atteint.
+   */
   const goToStep = (index) => {
-    setStep(STEP_ORDER[Math.max(0, Math.min(STEP_ORDER.length - 1, index))]);
+    const cible = Math.max(0, Math.min(STEP_ORDER.length - 1, index));
+    const courantIndex = STEP_ORDER.indexOf(step);
+    const avance = cible > courantIndex;
+
+    if (avance) {
+      // On ne peut avancer que d'une etape a la fois, et seulement si l'etape
+      // courante est valide.
+      if (cible > indexMaxAtteint + 1) return;
+      const probleme = validerEtape(step, form, contexteValidation);
+      if (probleme) {
+        setErreurChamp(probleme);
+        setError('');
+        focusChamp(probleme.champ);
+        return;
+      }
+      setErreurChamp(null);
+      setIndexMaxAtteint((prev) => Math.max(prev, cible));
+    } else {
+      // Retour en arriere : toujours permis, sans effacer la saisie.
+      setErreurChamp(null);
+    }
+
+    setStep(STEP_ORDER[cible]);
   };
 
   return (
@@ -273,17 +341,31 @@ export default function Deposit() {
           <div className="mt-4 md:mt-0 w-full md:w-auto flex">
             {STEP_ORDER.map((s, i) => (
               <div key={s} className="flex items-center gap-2">
-                <div
-                  className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-colors ${
-                    step === s
-                      ? 'bg-electric-500 text-white'
-                      : i < currentStepIndex
-                        ? 'bg-success-600 text-white'
-                        : 'bg-white/15 text-gray-400'
-                  }`}
-                >
-                  {i + 1}
-                </div>
+                {/* Les numeros d'etape ne sont PAS des boutons : cliquer sur
+                    une etape future ne fait rien. Le verrou est aussi pose
+                    dans `goToStep` (defense en profondeur) et signale a
+                    l'utilisateur par `aria-disabled` + curseur. */}
+                {(() => {
+                  const accessible = peutAllerA(currentStepIndex, indexMaxAtteint)(i);
+                  return (
+                    <div
+                      onClick={() => { if (accessible) goToStep(i); }}
+                      aria-disabled={!accessible}
+                      title={accessible ? undefined : 'Complétez les étapes précédentes'}
+                      className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-colors ${
+                        step === s
+                          ? 'bg-electric-500 text-white'
+                          : i < currentStepIndex
+                            ? 'bg-success-600 text-white'
+                            : accessible
+                              ? 'bg-white/25 text-white cursor-pointer hover:bg-white/35'
+                              : 'bg-white/15 text-gray-400 cursor-not-allowed'
+                      }`}
+                    >
+                      {i + 1}
+                    </div>
+                  );
+                })()}
                 {i < STEP_ORDER.length - 1 && (
                   <div className={`h-px w-4 ${step === s ? 'bg-electric-500' : 'bg-white/20'}`} />
                 )}
@@ -379,6 +461,7 @@ export default function Deposit() {
                 <label className="label-text">Identifiant de compte</label>
                 <input
                   type="text"
+                  name="bookmaker_account_id"
                   className="input-field"
                   placeholder="Ex: 123456789"
                   value={form.bookmaker_account_id}
@@ -405,6 +488,7 @@ export default function Deposit() {
                     type="text"
                     inputMode="numeric"
                     autoComplete="off"
+                    name="amount"
                     className="input-field"
                     placeholder="0"
                     value={form.amount}
@@ -517,6 +601,7 @@ export default function Deposit() {
                 <label className="label-text">Numéro Mobile Money</label>
                 <input
                   type="tel"
+                  name="phone_number"
                   className="input-field"
                   placeholder="+228 XX XX XX XX"
                   value={form.phone_number}
@@ -586,6 +671,20 @@ export default function Deposit() {
             </>
           )}
 
+          {/* Message d'invalidation, rattache a un champ precis. Le role
+              "alert" le fait annoncer par les lecteurs d'ecran. */}
+          {erreurChamp && (
+            <div
+              role="alert"
+              className="mt-6 p-3 rounded-lg bg-danger/20 border border-danger/40 text-danger text-sm flex items-start gap-2"
+            >
+              <svg className="w-4 h-4 shrink-0 mt-0.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v4m0 4h.01M10.3 3.9 2.6 17a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
+              </svg>
+              <span>{erreurChamp.message}</span>
+            </div>
+          )}
+
           {/* Boutons de navigation */}
           <div className="flex flex-col sm:flex-row sm:justify-between gap-4 pt-6">
             {currentStepIndex > 0 && (
@@ -614,6 +713,7 @@ export default function Deposit() {
                 type="button"
                 onClick={() => goToStep(currentStepIndex + 1)}
                 className="btn-primary w-full sm:w-auto"
+                disabled={methodsLoading && step === STEPS.OPERATOR}
               >
                 Suivant
               </button>

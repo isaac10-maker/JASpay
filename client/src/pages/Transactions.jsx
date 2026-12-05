@@ -10,6 +10,7 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../hooks/useAuth';
 import BackButton from '../components/BackButton';
 import PageShell from '../components/PageShell';
+import { useTransactionNotifications } from '../hooks/useTransactionNotifications';
 
 // Classe de bordure du badge de statut.
 //
@@ -26,10 +27,33 @@ export default function Transactions() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
+  // Message discret affiche quand un statut change en direct.
+  const [annonce, setAnnonce] = useState(null);
 
   useEffect(() => {
     loadTransactions();
   }, [filterStatus]);
+
+  // Abonnement Realtime limite aux transactions DE L'UTILISATEUR CONNECTE.
+  // RLS applique deja ce cloisonnement cote Supabase ; le hook verifie en plus
+  // `user_id` avant d'afficher quoi que ce soit. Aucun evenement d'un autre
+  // utilisateur ne peut donc atteindre cet ecran.
+  const { notifications } = useTransactionNotifications({
+    portee: 'utilisateur',
+    userId: user?.id || null,
+  });
+
+  // Une notification = un changement de statut reel. On recharge la liste
+  // depuis la base : le statut affiche vient TOUJOURS de PostgreSQL, jamais
+  // d'un etat local qui pourrait diverger si le rechargement echoue.
+  useEffect(() => {
+    if (!notifications.length) return;
+    const derniere = notifications[notifications.length - 1];
+    setAnnonce(derniere);
+    loadTransactions();
+    const t = setTimeout(() => setAnnonce(null), 8000);
+    return () => clearTimeout(t);
+  }, [notifications]);
 
   const loadTransactions = async () => {
     setLoading(true);
@@ -78,6 +102,36 @@ export default function Transactions() {
     <PageShell>
       <div className="responsive-container py-6">
         <BackButton fallback="/" label="Retour" className="mb-4" />
+        {/* Annonce discrete d'un changement de statut recu en direct.
+            `aria-live="polite"` : les lecteurs d'ecran l'annoncent sans
+            interrompre la lecture en cours. */}
+        {annonce && (
+          <div
+            role="status"
+            aria-live="polite"
+            className={`mb-4 p-3 rounded-lg border text-sm flex items-start justify-between gap-3 ${
+              annonce.ton === 'erreur'
+                ? 'bg-danger/15 border-danger/40 text-danger'
+                : annonce.ton === 'succes'
+                  ? 'bg-success-600/15 border-success-600/40 text-success-500'
+                  : 'bg-electric-500/10 border-electric-500/30 text-electric-300'
+            }`}
+          >
+            <span>
+              <strong className="font-semibold">{annonce.titre}</strong>
+              <span className="block text-xs opacity-80 mt-0.5">{annonce.texte}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setAnnonce(null)}
+              className="shrink-0 opacity-60 hover:opacity-100"
+              aria-label="Fermer l’annonce"
+            >
+              ×
+            </button>
+          </div>
+        )}
+
         <div className="flex flex-col md:flex-row md:items-center justify-between mb-6">
           <div>
             <h1 className="text-2xl font-bold text-white">Mes transactions</h1>

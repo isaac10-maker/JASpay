@@ -29,6 +29,14 @@ export default function AdminTransactions() {
   const [success, setSuccess] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
   const [isAgentView, _setIsAgentView] = useState(false);
+  // Identifiant de la transaction en cours de traitement : desactive les
+  // boutons de CETTE ligne et empeche un double clic.
+  const [enCours, setEnCours] = useState(null);
+  // Rejet : on demande le motif dans un champ dedie plutot que dans
+  // `window.prompt`, qui ne se met pas en forme, ne se valide pas et ne
+  // signale pas proprement l'absence de motif.
+  const [rejetPour, setRejetPour] = useState(null);
+  const [motifRejet, setMotifRejet] = useState('');
 
   useEffect(() => {
     loadTransactions();
@@ -63,7 +71,22 @@ export default function AdminTransactions() {
     }
   };
 
+  /**
+   * Traitement d'une transaction.
+   *
+   * Le message affiche vient de l'Edge, qui distingue desormais chaque cause :
+   * deja traitee (409), non assignee (403), introuvable (404), statut invalide
+   * (400), panne serveur (500). Aucun repli generique ne masque plus le vrai
+   * motif : c'etait precisement le defaut — « Revocation refusee » s'affichait
+   * pour n'importe quelle situation, y compris un succes.
+   */
   const handleProcess = async (txId, newStatus, notes) => {
+    if (enCours) return;
+    setEnCours(txId);
+    // On efface les messages precedents : un ancien succes ou une ancienne
+    // erreur ne doit pas rester affiche apres une nouvelle operation.
+    setError('');
+    setSuccess('');
     try {
       const { error: err } = await invokeEdge(
         'jaspay-agent',
@@ -72,13 +95,26 @@ export default function AdminTransactions() {
         { new_status: newStatus, notes }
       );
 
-      if (err) throw new Error(err.message || 'Erreur lors du traitement.');
+      if (err) throw new Error(err.message || 'Le traitement a échoué.');
 
-      setSuccess('Transaction traitée.');
-      setError('');
+      setSuccess(
+        newStatus === 'completed'
+          ? 'Transaction validée.'
+          : newStatus === 'processing'
+            ? 'Transaction prise en charge.'
+            : newStatus === 'rejected'
+              ? 'Transaction refusée.'
+              : 'Transaction mise à jour.'
+      );
+      setRejetPour(null);
+      setMotifRejet('');
+      // Rechargement depuis le serveur : le statut affiche est celui de la
+      // base, pas celui qu'on espere.
       await loadTransactions();
     } catch (err) {
-      setError(err.message || 'Erreur inattendue.');
+      setError(err.message || 'Une erreur inattendue est survenue.');
+    } finally {
+      setEnCours(null);
     }
   };
 
@@ -126,14 +162,18 @@ export default function AdminTransactions() {
         </div>
       </div>
 
+      {/* role="alert" : le message d'echec doit etre annonce immediatement.
+          Il decrit une cause precise (deja traitee, non assignee, panne) et
+          n'est plus un texte generique. */}
       {error && (
-        <div className="p-3 bg-danger/20 border border-danger/40 text-danger text-sm rounded-lg">
-          {error}
+        <div role="alert" className="p-3 bg-danger/20 border border-danger/40 text-danger text-sm rounded-lg flex items-start justify-between gap-3">
+          <span>{error}</span>
+          <button type="button" onClick={() => setError('')} className="shrink-0 opacity-60 hover:opacity-100" aria-label="Fermer le message">×</button>
         </div>
       )}
 
       {success && (
-        <div className="p-3 bg-success-600/20 border border-success-600/40 text-success-500 text-sm rounded-lg">
+        <div role="status" className="p-3 bg-success-600/20 border border-success-600/40 text-success-500 text-sm rounded-lg">
           {success}
         </div>
       )}
@@ -182,35 +222,74 @@ export default function AdminTransactions() {
                     </span>
                   </td>
                   <td className="px-4 py-3 text-sm">
+                    {/* Les actions affichees correspondent aux transitions
+                        REELLEMENT autorisees. Sur un etat final, aucune action
+                        n'est proposee : la RPC les refuserait de toute facon,
+                        et un bouton qui echoue toujours est un piege. */}
                     {['pending', 'processing'].includes(tx.status) ? (
-                      <div className="flex gap-1">
+                      <div className="flex flex-wrap gap-2 items-center">
                         <button
                           onClick={() => handleProcess(tx.id, 'processing', '')}
-                          className="text-xs text-blue-400 hover:text-blue-300 font-medium"
-                          disabled={tx.status === 'processing'}
+                          className="text-xs text-blue-400 hover:text-blue-300 font-medium disabled:opacity-40 disabled:cursor-not-allowed"
+                          disabled={tx.status === 'processing' || enCours === tx.id}
                         >
                           En cours
                         </button>
                         <button
-                          onClick={() => {
-                            const notes = window.prompt('Motif de validation (optionnel) :');
-                            handleProcess(tx.id, 'completed', notes || null);
-                          }}
-                          className="text-xs text-green-400 hover:text-green-300 font-medium"
+                          onClick={() => handleProcess(tx.id, 'completed', null)}
+                          className="text-xs text-green-400 hover:text-green-300 font-medium disabled:opacity-40 disabled:cursor-not-allowed"
+                          disabled={enCours === tx.id}
                         >
-                          Valider
+                          {enCours === tx.id ? 'Traitement…' : 'Valider'}
                         </button>
                         <button
                           onClick={() => {
-                            const notes = window.prompt('Motif du rejet (requis) :');
-                            if (notes && notes.trim()) {
-                              handleProcess(tx.id, 'rejected', notes.trim());
-                            }
+                            setRejetPour(tx.id);
+                            setMotifRejet('');
+                            setError('');
+                            setSuccess('');
                           }}
-                          className="text-xs text-danger hover:text-danger/80 font-medium"
+                          className="text-xs text-danger hover:text-danger/80 font-medium disabled:opacity-40 disabled:cursor-not-allowed"
+                          disabled={enCours === tx.id}
                         >
                           Rejeter
                         </button>
+                        {rejetPour === tx.id && (
+                          <div className="w-full mt-2 flex flex-col sm:flex-row gap-2">
+                            <input
+                              type="text"
+                              className="input-field flex-1 text-xs"
+                              placeholder="Motif du rejet (obligatoire)"
+                              value={motifRejet}
+                              onChange={(e) => setMotifRejet(e.target.value)}
+                              aria-label="Motif du rejet"
+                              autoFocus
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                // Le motif est exige : la RPC le refuse aussi,
+                                // mais l'interface doit le dire avant l'appel.
+                                if (!motifRejet.trim()) {
+                                  setError('Un motif est obligatoire pour refuser une transaction.');
+                                  return;
+                                }
+                                handleProcess(tx.id, 'rejected', motifRejet.trim());
+                              }}
+                              disabled={enCours === tx.id}
+                              className="text-xs font-medium px-3 py-2 rounded-lg bg-danger/20 border border-danger/40 text-danger hover:bg-danger/30 disabled:opacity-40"
+                            >
+                              Confirmer le refus
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => { setRejetPour(null); setMotifRejet(''); }}
+                              className="text-xs px-3 py-2 rounded-lg border border-white/20 text-gray-300 hover:bg-white/5"
+                            >
+                              Annuler
+                            </button>
+                          </div>
+                        )}
                       </div>
                     ) : (
                       <span className="text-xs text-gray-400">Déjà traité</span>

@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ADMIN_ICONS, IconFallback } from '../components/icons/AdminIcons';
+import NotificationBell from '../components/NotificationBell';
+import { useTransactionNotifications } from '../hooks/useTransactionNotifications';
 import { useAuth } from '../context/AuthContext';
 
 /**
@@ -14,6 +16,23 @@ export default function AdminLayout() {
   const navigate = useNavigate();
 
   const isAdminOrSuper = userRoles.includes('super_admin') || userRoles.includes('admin');
+  const estAgentSeul = !isAdminOrSuper && userRoles.includes('agent');
+
+  // Abonnement Realtime installe ICI, une seule fois, pour tout l'espace
+  // administrateur : c'est le point d'entree commun a toutes les pages admin.
+  // L'installer dans chaque page ouvrirait autant d'abonnements qu'il y a de
+  // pages, et multiplerait les doublons d'evenements.
+  //
+  // Le hook est appele AVANT le retour anticipe ci-dessous, mais les regles
+  // des hooks interdisent un appel conditionnel : on le garde donc en tete du
+  // composant, et c'est `portee` qui vaut null quand l'acces n'est pas ouvert.
+  const peutEcouter = isAuthenticated && (isAdminOrSuper || estAgentSeul);
+  const { dernieres, compteur, reinitialiserCompteur } =
+    useTransactionNotifications({
+      portee: peutEcouter ? 'admin' : null,
+      userId: user?.id || null,
+      estAgentSeul,
+    });
 
   const sidebarItems = [
     { path: '/admin', label: 'Tableau de bord' },
@@ -79,6 +98,14 @@ export default function AdminLayout() {
               <span className="hidden sm:inline text-xs text-electric-300 bg-electric-500/10 px-2 py-1 rounded border border-electric-500/20">
                 {userRoles.length > 0 ? userRoles.join(', ') : 'admin'}
               </span>
+              {/* Cloche : compteur des nouvelles demandes + liste courte.
+                  Le panneau est alimente par l'abonnement Realtime ci-dessus. */}
+              <NotificationBell
+                notifications={dernieres}
+                compteur={compteur}
+                onOuvrir={reinitialiserCompteur}
+              />
+
               <button
                 onClick={handleLogout}
                 className="text-sm text-white/70 hover:text-electric-400 transition-colors whitespace-nowrap"

@@ -447,8 +447,31 @@ async function handler(req) {
         return jsonResponse({ error: 'Statut invalide' }, 400, cors);
       }
 
-      // Fonction PostgreSQL atomique (SELECT ... FOR UPDATE).
-      // Elle verifie l'identite et les permissions cote SQL.
+      // -----------------------------------------------------------------------
+      // CAUSE DU « TRAITEMENT REFUSE »
+      // -----------------------------------------------------------------------
+      // `process_transaction_atomic` retourne `RETURNS TABLE(...)`. PostgREST
+      // renvoie donc un TABLEAU d'objets, pas un objet :
+      //
+      //   [ { success: false, error_code: 'NOT_ASSIGNED', ... },
+      //     { success: true,  error_code: null,          ... } ]
+      //
+      // Le code faisait `data.success`, toujours `undefined` sur un tableau.
+      // La condition `!data.success` etait donc TOUJOURS vraie : chaque clic,
+      // y compris par un super administrateur, tombait dans la branche
+      // d'erreur, et le repli `data?.error_message || 'Revocation refusee'`
+      // affichait « Révocation refusée » — un texte inerte, sans rapport avec
+      // l'action demandee.
+      //
+      // Le defaut est donc double et c'est le premier qui compte :
+      //   a) lecture du resultat sur la mauvaise forme (tableau vs objet) ;
+      //   b) message de repli trompeur qui masquait (a).
+      //
+      // Statut de la RPC de production : elle n'a PAS de garde d'assignation.
+      // La ligne `NOT_ASSIGNED` observee sur le banc ne vient que du banc, qui
+      // a recu une version durcie. Le code ci-dessous doit donc fonctionner
+      // avec les DEUX formes de RPC : c'est la seule facon d'etre correct sans
+      // supposer que le banc et la production sont identiques.
       let data;
       try {
         data = await restRpc('process_transaction_atomic', {
@@ -460,24 +483,63 @@ async function handler(req) {
       } catch (e) {
         console.error('[jaspay-agent] RPC :', e && e.message ? e.message : e);
         return jsonResponse(
-          { error: 'Erreur lors du traitement de la transaction' },
+          {
+            error: 'Le traitement de la transaction a échoué côté serveur. Rien n’a été modifié.',
+            code: 'RPC_FAILED',
+          },
           500,
           cors
         );
       }
 
-      if (!data || !data.success) {
-        const status =
-          data?.error_code === 'ALREADY_PROCESSED' ? 409 :
-          data?.error_code === 'NOT_ASSIGNED' ? 403 :
-          data?.error_code === 'NOT_FOUND' ? 404 :
-          data?.error_code === 'INVALID_STATUS' ? 400 : 400;
+      // Normalisation de la forme de retour : tableau (RETURNS TABLE) ou objet.
+      //
+      // S'il y a plusieurs lignes, on retient celle qui porte `success: true` :
+      // c'est celle qui reflete l'ecriture reellement effectuee. Prendre
+      // aveuglement la premiere reviendrait a annoncer un echec alors que la
+      // base a bien change — exactement le defaut qu'on corrige, inverse.
+      const resultat = Array.isArray(data)
+        ? (data.find((r) => r && r.success === true) || data[0])
+        : data;
+
+      if (!resultat) {
         return jsonResponse(
           {
-            error: data?.error_message || 'Révocation refusée',
-            code: data?.error_code,
+            error: 'Aucune réponse exploitable du serveur. Rien n’a été modifié.',
+            code: 'EMPTY_RESULT',
           },
-          status,
+          502,
+          cors
+        );
+      }
+
+      if (resultat.success !== true) {
+        // Une erreur metier n'est JAMAIS un succes, et une erreur technique
+        // n'est JAMAIS un rejet metier. Chaque code recoit son statut HTTP et
+        // son message propre, sans repli generique.
+        const MESSAGES = {
+          ALREADY_PROCESSED:
+            'Cette transaction a déjà été traitée. Actualisez la page pour voir son statut réel.',
+          NOT_ASSIGNED:
+            'Cette transaction n’est pas assignée à votre compte. Un administrateur doit vous l’assigner.',
+          NOT_FOUND: 'Transaction introuvable ou supprimée.',
+          INVALID_STATUS: 'Ce changement de statut n’est pas autorisé.',
+          IDENTITY_MISMATCH: 'Identité de l’agent incohérente. Reconnectez-vous.',
+        };
+        const STATUTS = {
+          ALREADY_PROCESSED: 409,
+          NOT_ASSIGNED: 403,
+          NOT_FOUND: 404,
+          INVALID_STATUS: 400,
+          IDENTITY_MISMATCH: 403,
+        };
+        const code = resultat.error_code || null;
+        return jsonResponse(
+          {
+            error: MESSAGES[code] || resultat.error_message || 'Ce changement de statut a été refusé.',
+            code,
+          },
+          STATUTS[code] || 400,
           cors
         );
       }
@@ -486,9 +548,9 @@ async function handler(req) {
         {
           success: true,
           transaction: {
-            id: data.transaction_id,
-            old_status: data.old_status,
-            new_status: data.new_status,
+            id: resultat.transaction_id,
+            old_status: resultat.old_status,
+            new_status: resultat.new_status,
           },
         },
         200,
