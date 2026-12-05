@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { supabase } from '../lib/supabase';
 import { invokeEdge } from '../lib/edgeFunctions';
+import { usePaymentConfig } from '../hooks/usePaymentConfig';
 import BackButton from '../components/BackButton';
 import PageShell from '../components/PageShell';
 import BrandLogo from '../components/BrandLogo';
@@ -32,12 +32,21 @@ export default function Withdraw() {
   const navigate = useNavigate();
 
   const [step, setStep] = useState(STEPS.BOOKMAKER);
-  const [bookmakers, setBookmakers] = useState([]);
-  const [providers, setProviders] = useState([]);
-  const [paymentMethods, setPaymentMethods] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState(false);
+
+  // Meme hook que Deposit.jsx : les trois chargeurs etaient dupliques.
+  // `direction = withdrawal` : l'operateur peut ne pas supporter les retraits,
+  // et l'instruction de paiement retournee est celle du retrait.
+  const {
+    bookmakers,
+    providers,
+    paymentMethods,
+    reload,
+    loading: configLoading,
+    error: configError,
+    loadPaymentMethods,
+  } = usePaymentConfig('withdrawal');
 
   const [form, setForm] = useState({
     bookmaker_id: '',
@@ -52,62 +61,6 @@ export default function Withdraw() {
     withdrawal_point: '',
     bookmaker_otp_code: '',
   });
-
-  useEffect(() => {
-    loadBookmakers();
-    loadProviders();
-  }, []);
-
-  const loadBookmakers = async () => {
-    try {
-      const { data, error } = await invokeEdge('jaspay-config', '/api/bookmakers', 'GET');
-      if (error) throw error;
-      setBookmakers(data.bookmakers || []);
-    } catch (err) {
-      const { data, error } = await supabase
-        .from('bookmakers')
-        .select('*')
-        .eq('is_active', true)
-        .order('display_order', { ascending: true });
-      if (!error) setBookmakers(data || []);
-    }
-  };
-
-  const loadProviders = async () => {
-    try {
-      const { data, error } = await invokeEdge('jaspay-config', '/api/payment-providers', 'GET');
-      if (error) throw error;
-      setProviders(data.providers || []);
-    } catch (err) {
-      const { data, error } = await supabase
-        .from('payment_providers')
-        .select('*')
-        .eq('is_active', true);
-      if (!error) setProviders(data || []);
-    }
-  };
-
-  const loadPaymentMethods = async (bookmakerId) => {
-    try {
-      const { data, error } = await invokeEdge(
-        'jaspay-config',
-        `/api/payment-methods?bookmakerId=${bookmakerId}`,
-        'GET'
-      );
-      if (error) throw error;
-      setPaymentMethods(data.methods || []);
-    } catch (err) {
-      const { data, error } = await supabase
-        .from('payment_methods')
-        .select(`
-          *,
-          provider:payment_providers (*)
-        `)
-        .eq('bookmaker_id', bookmakerId)
-        .eq('is_active', true);
-      if (!error) setPaymentMethods(data || []);
-    }
-  };
 
   const handleBookmakerChange = (e) => {
     const id = e.target.value;
@@ -197,7 +150,7 @@ export default function Withdraw() {
         return;
       }
 
-      const { data, error: txError } = await invokeEdge(
+      const { error: txError } = await invokeEdge(
         'jaspay-transactions',
         '/api/transactions',
         'POST',
@@ -218,7 +171,6 @@ export default function Withdraw() {
 
       if (txError) throw txError;
 
-      setSuccess(true);
       setStep(STEPS.CONFIRMATION);
     } catch (err) {
       setError(err.message || 'Une erreur inattendue est survenue.');
@@ -320,6 +272,27 @@ export default function Withdraw() {
           </div>
         </div>
 
+        {/* Panne de configuration.
+            `configError` etait extrait du hook mais n'etait affiche NULLE PART
+            dans la page. Quand l'Edge et le repli Supabase echouaient tous les
+            deux, le hook levait bien une erreur, la page l'ignorait, et
+            l'utilisateur voyait une etape vide sans comprendre pourquoi. */}
+        {configError && (
+          <div
+            role="alert"
+            className="mb-6 p-3 bg-danger/20 border border-danger/40 text-danger text-sm rounded-lg flex flex-col sm:flex-row sm:items-center gap-3 justify-between"
+          >
+            <span>{configError}</span>
+            <button
+              type="button"
+              onClick={reload}
+              className="shrink-0 px-3 py-1.5 rounded-lg border border-danger/50 text-danger hover:bg-danger/10 transition-colors text-xs font-medium"
+            >
+              Réessayer
+            </button>
+          </div>
+        )}
+
         {error && (
           <div className="mb-6 p-3 bg-danger/20 border border-danger/40 text-danger text-sm rounded-lg">
             {error}
@@ -331,6 +304,20 @@ export default function Withdraw() {
           {step === STEPS.BOOKMAKER && (
             <>
               <h2 className="text-lg font-bold text-white mb-4">1. Choisir votre bookmaker</h2>
+
+              {configLoading && (
+                <div className="flex items-center gap-3 p-4 text-sm text-gray-300" role="status">
+                  <span className="w-4 h-4 border-2 border-electric-500 border-t-transparent rounded-full animate-spin" aria-hidden="true" />
+                  Chargement des bookmakers…
+                </div>
+              )}
+
+              {!configLoading && !configError && bookmakers.length === 0 && (
+                <p className="p-4 text-sm text-gray-300" role="status">
+                  Aucun bookmaker n&apos;est disponible pour le moment.
+                </p>
+              )}
+
               <div className="space-y-3">
                 {bookmakers.map((b) => (
                   <label key={b.id} className="flex items-center gap-3 cursor-pointer p-3 border rounded-lg hover:border-electric-500 hover:bg-white/10 transition-colors border-white/20">

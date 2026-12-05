@@ -172,10 +172,39 @@ async function handler(req) {
       return jsonResponse({ providers: rows || [] }, 200, cors);
     }
 
-    // --- GET /api/payment-methods?bookmakerId=... ---
+    // --- GET /api/payment-methods?bookmakerId=...[&direction=deposit|withdrawal] ---
     // Embed provider:payment_providers conserve a l'identique.
+    //
+    // AJOUT : chaque methode porte desormais `instruction`, resolue ICI.
+    //
+    //   Pourquoi. Le frontend cherchait `requires_receipt` sur la methode de
+    //   paiement. Or la regle ne vit pas dans payment_methods : elle vit dans
+    //   payment_instructions, qui porte aussi le code USSD et le numero
+    //   marchand. payment_methods ne possede meme pas cette colonne. La
+    //   condition etait donc toujours fausse et la preuve de depot n'etait
+    //   jamais exigee, alors qu'en base Mixx by Yas exige un recu.
+    //
+    //   Regle de resolution, du plus specifique au plus general :
+    //     1. instruction du couple (operateur, direction, bookmaker) ;
+    //     2. a defaut, instruction generique (bookmaker_id IS NULL) du couple
+    //        (operateur, direction).
+    //   Aucune autre combinaison n'est acceptee : une instruction generique
+    //   d'un operateur ne peut jamais s'appliquer a un autre operateur, car
+    //   provider_id est un critere obligatoire de la requete.
+    //
+    //   Une seule source de verite (payment_instructions), aucune copie de la
+    //   regle dans une autre table.
+    //
+    //   Les instructions ne sont pas servies telles quelles a tous les
+    //   clients : seules celles des operateurs actifs et des methodes
+    //   retournees sont jointes, et seules les instructions actives.
     if (path === '/api/payment-methods') {
       const bookmakerId = url.searchParams.get('bookmakerId');
+      const directionParam = url.searchParams.get('direction');
+      const direction =
+        directionParam === 'withdrawal' || directionParam === 'deposit'
+          ? directionParam
+          : 'deposit';
 
       const select =
         'id,is_active,min_amount,max_amount,fee_percent,fee_fixed,' +
@@ -188,8 +217,78 @@ async function handler(req) {
       }
 
       const rows = await restGet(query, userToken);
+      const methods = Array.isArray(rows) ? rows : [];
 
-      return jsonResponse({ methods: rows || [] }, 200, cors);
+      // Toutes les instructions actives de la direction demandee, en une
+      // requete. Le filtrage par operateur et par bookmaker se fait ensuite,
+      // en memoire, avec un ordre de priorite explicite.
+      let instructions = [];
+      try {
+        const iQuery =
+          'payment_instructions?select=' +
+          encodeURIComponent(
+            'provider_id,bookmaker_id,direction,ussd_code,merchant_number,merchant_name,requires_receipt,note,is_active'
+          ) +
+          '&is_active=eq.true' +
+          '&direction=eq.' +
+          encodeURIComponent(direction);
+
+        instructions = await restGet(iQuery, userToken);
+      } catch (err) {
+        // Une table absente (base reconstruite sans migration) ou une erreur
+        // PostgREST ne doit pas casser tout le parcours de depot. On degrade
+        // proprement : aucune instruction, donc aucun recu exige. Le serveur
+        // de creation de transaction refait le controle de son cote et
+        // refusera un depot sans preuve si l'instruction existe reellement.
+        console.error(
+          '[jaspay-config] Instructions de paiement indisponibles :',
+          err && err.message ? err.message : err
+        );
+        instructions = [];
+      }
+
+      const instructionsList = Array.isArray(instructions) ? instructions : [];
+
+      // Instruction applicable a une methode : la plus specifique d'abord.
+      const instructionDe = (providerId, bkId) => {
+        const candidates = instructionsList.filter((i) => i.provider_id === providerId);
+
+        const specifique = candidates.find(
+          (i) => i.bookmaker_id && bkId && i.bookmaker_id === bkId
+        );
+        if (specifique) return specifique;
+
+        const generique = candidates.find((i) => !i.bookmaker_id);
+        if (generique) return generique;
+
+        // Instruction propre a un AUTRE bookmaker : elle ne s'applique pas.
+        return null;
+      };
+
+      const methodsWithInstruction = methods.map((m) => {
+        const providerId = m && m.provider ? m.provider.id : null;
+        const inst = providerId ? instructionDe(providerId, m.bookmaker_id || bookmakerId) : null;
+
+        return {
+          ...m,
+          // La regle est portee par l'instruction, source unique de verite.
+          requires_receipt: Boolean(inst && inst.requires_receipt),
+          instruction: inst
+            ? {
+                ussd_code: inst.ussd_code || null,
+                merchant_number: inst.merchant_number || null,
+                merchant_name: inst.merchant_name || null,
+                requires_receipt: Boolean(inst.requires_receipt),
+                note: inst.note || null,
+                direction: inst.direction,
+                // Vrai si l'instruction ne depend pas du bookmaker.
+                generique: !inst.bookmaker_id,
+              }
+            : null,
+        };
+      });
+
+      return jsonResponse({ methods: methodsWithInstruction, direction }, 200, cors);
     }
 
     return jsonResponse({ error: 'Route non trouvée' }, 404, cors);

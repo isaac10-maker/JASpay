@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { supabase } from '../lib/supabase';
 import { invokeEdge } from '../lib/edgeFunctions';
 import BackButton from '../components/BackButton';
 
@@ -11,18 +10,12 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const getToken = async () => {
-    const { data: { session } } = await supabase.auth.getSession();
-    return session?.access_token || '';
-  };
-
   useEffect(() => {
     loadStats();
   }, []);
 
   const loadStats = async () => {
     try {
-      const token = await getToken();
       const { data, error: err } = await invokeEdge(
         'jaspay-admin-users',
         '/api/admin/stats',
@@ -71,7 +64,10 @@ export default function AdminDashboard() {
 
   return (
     <div className="space-y-6">
-      <BackButton to="/admin" label="Retour au tableau de bord" className="mb-1" />
+      {/* Cette page EST la racine de l'administration : « Retour au tableau de
+          bord » y renvoyait vers elle-meme, donc le clic n'avait aucun effet.
+          Depuis la racine, le retour utile mene a l'espace utilisateur. */}
+      <BackButton to="/" label="Retour à l'accueil" className="mb-1" />
       <div>
         <h1 className="text-2xl font-bold text-white">Tableau de bord administrateur</h1>
         <p className="text-gray-300">
@@ -212,11 +208,15 @@ export default function AdminDashboard() {
 
 function StatCard({ title, value, subtitle, icon, color }) {
   const colorConfigs = {
-    blue: { bg: 'bg-blue-500/15', text: 'text-blue-400', border: 'border-blue-500/30' },
-    red: { bg: 'bg-red-500/15', text: 'text-red-400', border: 'border-red-500/30' },
-    green: { bg: 'bg-green-500/15', text: 'text-green-400', border: 'border-green-500/30' },
-    purple: { bg: 'bg-purple-500/15', text: 'text-purple-400', border: 'border-purple-500/30' },
-    yellow: { bg: 'bg-yellow-500/15', text: 'text-yellow-400', border: 'border-yellow-500/30' },
+    // `icone` est ecrite en toutes lettres : la version precedente faisait
+    // `cfg.bg.replace('50','100')` pour obtenir la teinte de la pastille, ce qui
+    // produisait un nom de classe absent du source, donc jamais genere par
+    // Tailwind — la pastille restait sans fond.
+    blue: { bg: 'bg-blue-500/15', text: 'text-blue-400', border: 'border-blue-500/30', icone: 'bg-blue-500/25' },
+    red: { bg: 'bg-red-500/15', text: 'text-red-400', border: 'border-red-500/30', icone: 'bg-red-500/25' },
+    green: { bg: 'bg-green-500/15', text: 'text-green-400', border: 'border-green-500/30', icone: 'bg-green-500/25' },
+    purple: { bg: 'bg-purple-500/15', text: 'text-purple-400', border: 'border-purple-500/30', icone: 'bg-purple-500/25' },
+    yellow: { bg: 'bg-yellow-500/15', text: 'text-yellow-400', border: 'border-yellow-500/30', icone: 'bg-yellow-500/25' },
   };
   const cfg = colorConfigs[color] || colorConfigs.blue;
 
@@ -228,7 +228,7 @@ function StatCard({ title, value, subtitle, icon, color }) {
           <p className="text-2xl font-bold text-white">{value}</p>
           <p className="text-xs text-gray-400">{subtitle}</p>
         </div>
-        <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${cfg.text} ${cfg.bg.replace('50', '100')}`}>
+        <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${cfg.text} ${cfg.icone}`}>
           {icon}
         </div>
       </div>

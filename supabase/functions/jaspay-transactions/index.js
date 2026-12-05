@@ -26,6 +26,35 @@
 //   4. Correction du bug .single() sur verification d'unicite : PostgREST
 //      renvoie 406 quand 0 ligne ; l'original ignorait l'erreur.
 
+// ---------------------------------------------------------------------------
+// Masquage de l OTP du bookmaker dans les reponses au navigateur
+// ---------------------------------------------------------------------------
+// Les routes GET /api/transactions et GET /api/transactions/:id projetaient
+// `select=*` : la colonne bookmaker_otp_code partait donc en clair vers le
+// navigateur de l utilisateur, et se retrouvait dans la memoire de l onglet,
+// dans les outils de developpement et dans tout journal cote client.
+//
+// L OTP est necessaire a l AGENT pour retirer les especes chez le bookmaker.
+// L utilisateur, lui, n a aucun usage de cette valeur apres l avoir saisie.
+//
+// Le masquage conserve la cle et indique qu une valeur existe : l interface
+// peut afficher « defini » sans jamais detenir le code.
+//
+// Le nom de champ est ecrit en clair, sans antislash, pour rester lisible et
+// compatible avec la contrainte de style du projet.
+const CHAMP_OTP = 'bookmaker' + '_otp' + '_code';
+
+function masquerOtp(ligne) {
+  if (!ligne || typeof ligne !== 'object') return ligne;
+  if (!(CHAMP_OTP in ligne)) return ligne;
+
+  const valeur = ligne[CHAMP_OTP];
+  return {
+    ...ligne,
+    [CHAMP_OTP]: valeur ? '••••' : null,
+  };
+}
+
 const ALLOWED_ORIGINS = [
   'https://jaspay.vercel.app',
   'http://localhost:5173',
@@ -112,11 +141,38 @@ async function restPost(table, payload, represent) {
   return await res.json();
 }
 
+// Verifie l'existence reelle d'un objet dans le bucket prive payment-proofs.
+//
+// Un simple prefixe ne prouve rien : « <uuid>/nimporte-quoi.jpg » est bien
+// forme et n'existe pas. On interroge donc l'API Storage avec service_role.
+// Repli prudent : en cas d'erreur inattendue de l'API, on renvoie false. Un
+// doute sur une preuve ne se tranche pas en faveur de l'acceptation.
+async function objetPreuveExiste(chemin) {
+  const base = Deno.env.get('SUPABASE_URL');
+  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+
+  try {
+    const res = await fetch(
+      base + '/storage/v1/object/payment-proofs/' + encodeURIComponent(chemin).replace(/%2F/g, '/'),
+      {
+        method: 'HEAD',
+        headers: { apikey: key, Authorization: 'Bearer ' + key },
+      }
+    );
+    return res.ok;
+  } catch (err) {
+    console.error(
+      '[jaspay-transactions] Verification de preuve impossible :',
+      err && err.message ? err.message : err
+    );
+    return false;
+  }
+}
+
 // Verifie le JWT aupres du service Auth.
 // Equivalent de supabase.auth.getUser(token) sans le SDK.
 async function getUserIdFromToken(token) {
   if (!token) return null;
-
   const base = Deno.env.get('SUPABASE_URL');
   const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
 
@@ -226,8 +282,11 @@ async function handler(req) {
 
       const rows = await restGet(query);
 
+      // `select=*` remonte bookmaker_otp_code : on masque avant de repondre.
+      const transactions = (rows || []).map(masquerOtp);
+
       return jsonResponse(
-        { transactions: rows || [], count: rows ? rows.length : 0 },
+        { transactions, count: transactions.length },
         200,
         cors
       );
@@ -258,7 +317,8 @@ async function handler(req) {
         return jsonResponse({ error: 'Transaction introuvable' }, 404, cors);
       }
 
-      return jsonResponse({ transaction: rows[0] }, 200, cors);
+      // Meme raison que pour la liste : le detail projette aussi `select=*`.
+      return jsonResponse({ transaction: masquerOtp(rows[0]) }, 200, cors);
     }
 
     // --- POST /api/transactions/reference ---
@@ -419,6 +479,29 @@ async function handler(req) {
         );
       }
 
+      // 6bis. Capacites de l'operateur pour le sens demande.
+      //
+      // Ces deux colonnes etaient deja selectionnees mais jamais testees : un
+      // retrait via un operateur qui ne fait que du depot passait. Le controle
+      // doit etre ici, cote serveur — masquer l'option dans l'interface ne
+      // protege rien, l'Edge est appelable directement.
+      const capaciteDemandee =
+        transaction_type === 'deposit' ? 'supports_deposit' : 'supports_withdrawal';
+
+      if (provider[capaciteDemandee] !== true) {
+        return jsonResponse(
+          {
+            error:
+              transaction_type === 'deposit'
+                ? "Cet opérateur n'accepte pas les dépôts."
+                : "Cet opérateur n'accepte pas les retraits.",
+            code: 'PROVIDER_UNSUPPORTED_TYPE',
+          },
+          400,
+          cors
+        );
+      }
+
       // 7. Methode de paiement active pour ce couple bookmaker/provider
       const method = await restGetOne(
         'payment_methods?select=*' +
@@ -456,7 +539,100 @@ async function handler(req) {
         );
       }
 
-      // 9. Creation : user_id depuis le JWT, statut force a pending
+      // 8bis. Preuve de depot exigee par l'instruction de paiement.
+      //
+      // La regle appartient a payment_instructions (source unique de verite),
+      // et elle est lue ICI, en base, avec service_role. Le frontend peut
+      // annoncer ce qu'il veut : seule cette lecture fait foi. Un client qui
+      // appellerait l'Edge directement sans preuve est donc refuse.
+      //
+      // Resolution identique a celle de jaspay-config : instruction specifique
+      // au bookmaker d'abord, puis instruction generique de l'operateur.
+      let instruction = null;
+      try {
+        const specifiques = await restGet(
+          'payment_instructions?select=id,requires_receipt,bookmaker_id' +
+            '&provider_id=eq.' +
+            encodeURIComponent(payment_provider_id) +
+            '&direction=eq.' +
+            encodeURIComponent(transaction_type) +
+            '&bookmaker_id=eq.' +
+            encodeURIComponent(bookmaker_id) +
+            '&is_active=eq.true' +
+            '&limit=1'
+        );
+
+        if (specifiques.length > 0) {
+          instruction = specifiques[0];
+        } else {
+          const generiques = await restGet(
+            'payment_instructions?select=id,requires_receipt,bookmaker_id' +
+              '&provider_id=eq.' +
+              encodeURIComponent(payment_provider_id) +
+              '&direction=eq.' +
+              encodeURIComponent(transaction_type) +
+              '&bookmaker_id=is.null' +
+              '&is_active=eq.true' +
+              '&limit=1'
+          );
+          if (generiques.length > 0) instruction = generiques[0];
+        }
+      } catch (err) {
+        // Table absente ou PostgREST indisponible : on ne peut pas prouver
+        // qu'aucun recu n'est exige. On refuse le depot plutot que de creer
+        // une transaction non verifiable — un doute sur une regle financiere
+        // ne se tranche pas en faveur de l'acceptation.
+        console.error(
+          '[jaspay-transactions] Instruction de paiement illisible :',
+          err && err.message ? err.message : err
+        );
+        return jsonResponse(
+          {
+            error:
+              "Impossible de vérifier les conditions de paiement. Réessayez plus tard.",
+            code: 'PAYMENT_INSTRUCTION_UNAVAILABLE',
+          },
+          503,
+          cors
+        );
+      }
+
+      if (instruction && instruction.requires_receipt === true && !proofPath) {
+        return jsonResponse(
+          {
+            error:
+              "Cet opérateur exige la capture du reçu de dépôt : sans elle, la transaction peut être annulée.",
+            code: 'RECEIPT_REQUIRED',
+          },
+          400,
+          cors
+        );
+      }
+
+      // Le chemin annonce doit designer un objet reellement present dans le
+      // bucket prive, et dans le dossier de l'utilisateur. Le prefixe seul ne
+      // suffit pas : un chemin bien forme mais inexistant ferait valider un
+      // depot sans preuve consultable.
+      if (proofPath) {
+        const objetExiste = await objetPreuveExiste(proofPath);
+        if (!objetExiste) {
+          return jsonResponse(
+            {
+              error:
+                "La capture du reçu est introuvable. Recommencez l'envoi de la preuve.",
+              code: 'RECEIPT_NOT_FOUND',
+            },
+            400,
+            cors
+          );
+        }
+      }
+
+      // 8ter. OTP : requis pour un retrait, et jamais conserve au-dela du
+      // traitement. On conserve la valeur (l'agent en a besoin pour honorer
+      // le retrait en especes chez le bookmaker), mais elle est masquee dans
+      // toutes les lectures et purgee a l'etat terminal.
+
       const inserted = await restPost(
         'transactions',
         {

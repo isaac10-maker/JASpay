@@ -1,11 +1,8 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { supabase } from '../lib/supabase';
 import { invokeEdge } from '../lib/edgeFunctions';
 import BackButton from '../components/BackButton';
 
 export default function AdminConfig() {
-  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('bookmakers');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -21,12 +18,6 @@ export default function AdminConfig() {
   const [newSetting, setNewSetting] = useState({ setting_key: '', setting_value: {}, description: '', is_public: false });
 
   const [successMsg, setSuccessMsg] = useState('');
-
-  // Récupérer le token JWT depuis la session Supabase
-  const getToken = async () => {
-    const { data: { session } } = await supabase.auth.getSession();
-    return session?.access_token || '';
-  };
 
   const loadAll = async () => {
     setLoading(true);
@@ -60,7 +51,7 @@ export default function AdminConfig() {
     e.preventDefault();
     setError('');
     try {
-      const { data, error: err } = await invokeEdge(
+      const { error: err } = await invokeEdge(
         'jaspay-admin-config',
         '/api/admin/bookmakers',
         'POST',
@@ -80,7 +71,7 @@ export default function AdminConfig() {
     e.preventDefault();
     setError('');
     try {
-      const { data, error: err } = await invokeEdge(
+      const { error: err } = await invokeEdge(
         'jaspay-admin-config',
         '/api/admin/payment-providers',
         'POST',
@@ -100,7 +91,7 @@ export default function AdminConfig() {
     e.preventDefault();
     setError('');
     try {
-      const { data, error: err } = await invokeEdge(
+      const { error: err } = await invokeEdge(
         'jaspay-admin-config',
         '/api/admin/settings',
         'POST',

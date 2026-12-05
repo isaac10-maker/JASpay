@@ -1,8 +1,16 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { supabase } from '../lib/supabase';
 import { invokeEdge } from '../lib/edgeFunctions';
 import BackButton from '../components/BackButton';
+
+// Taille de page. Alignee sur la valeur plafond de l'Edge (LIST_MAX_LIMIT),
+// qui refuse au-dela et ramene silencieusement a 200.
+const PAGE_SIZE = 200;
+
+// Garde-fou : 200 pages x 200 lignes = 40 000 comptes. Au-dela, on s'arrete et
+// on le signale, plutot que de boucler indefiniment sur un serveur qui
+// repeterait la meme page.
+const MAX_PAGES = 200;
 
 export default function AdminUsers() {
   const navigate = useNavigate();
@@ -15,54 +23,119 @@ export default function AdminUsers() {
   const [filterActive, setFilterActive] = useState('all');
   const [viewingUserId, setViewingUserId] = useState(null);
   const [userDetail, setUserDetail] = useState(null);
+  // Renseigne quand la liste recuperee est plus courte que le total annonce
+  // par le serveur : la page le dit au lieu d'afficher une liste incomplete.
+  const [tronque, setTronque] = useState(null);
+
+  // Evite d'ecrire dans l'etat apres demontage du composant : les chargements
+  // pagines peuvent durer plusieurs allers-retours.
+  const monte = useRef(true);
+  useEffect(() => {
+    monte.current = true;
+    return () => {
+      monte.current = false;
+    };
+  }, []);
 
   const ROLES = ['super_admin', 'admin', 'agent', 'moderator', 'user'];
 
-  // Récupérer le token JWT depuis la session Supabase
-  const getToken = async () => {
-    const { data: { session } } = await supabase.auth.getSession();
-    return session?.access_token || '';
-  };
+  // NOTE : une fonction `getToken` lisait ici `supabase.auth.getSession()`
+  // sans que `supabase` soit importé dans ce fichier. Tout appel aurait levé
+  // une ReferenceError. Elle était de toute façon inutile : `invokeEdge`
+  // attache lui-même le jeton de la session à chaque requête. Supprimée
+  // plutôt que réparée, pour ne pas laisser deux sources d'authentification.
 
   useEffect(() => {
     loadUsers();
   }, [search, filterRole, filterActive]);
 
+  // Chargement pagine.
+  //
+  // L'Edge plafonne `limit` a 200 et son defaut est de 50. Sans `limit` ni
+  // `offset`, cette page n'affichait donc que les 50 utilisateurs les plus
+  // recents, sans le dire : un administrateur croyait voir l'annuaire complet.
+  // C'est exactement le defaut corrige dans AdminAgents ; le mecanisme est
+  // repris ici a l'identique plutot que reinvente.
+  //
+  // Le total vient de `count`, calcule par le serveur APRES application du
+  // filtre. On compare le nombre de lignes obtenu a ce total : s'il est
+  // inferieur, on l'affiche au lieu de laisser croire a une liste complete.
   const loadUsers = async () => {
     setLoading(true);
     setError('');
+    setTronque(null);
+
     try {
-      const token = await getToken();
-      const params = new URLSearchParams();
-      if (search) params.set('search', search);
-      if (filterRole !== 'all') params.set('role', filterRole);
-      if (filterActive !== 'all') params.set('is_active', filterActive);
+      const parId = new Map();
+      let totalAnnonce = null;
+      let plafondAtteint = false;
+      let offset = 0;
+      let pages = 0;
 
-      const { data, error: err } = await invokeEdge(
-        'jaspay-admin-users',
-        `/api/admin/users?${params}`,
-        'GET'
-      );
+      for (;;) {
+        const params = new URLSearchParams();
+        if (search) params.set('search', search);
+        if (filterRole !== 'all') params.set('role', filterRole);
+        if (filterActive !== 'all') params.set('is_active', filterActive);
+        params.set('limit', String(PAGE_SIZE));
+        params.set('offset', String(offset));
 
-      if (err) {
-        if (err.status === 401 || err.status === 403) {
-          navigate('/login', { replace: true });
-          return;
+        const { data, error: err } = await invokeEdge(
+          'jaspay-admin-users',
+          `/api/admin/users?${params}`,
+          'GET'
+        );
+
+        if (err) {
+          if (err.status === 401 || err.status === 403) {
+            navigate('/login', { replace: true });
+            return;
+          }
+          throw new Error(err.message || 'Erreur lors du chargement des utilisateurs.');
         }
-        throw new Error(err.message || 'Erreur lors du chargement des utilisateurs.');
+
+        const lot = Array.isArray(data?.users) ? data.users : [];
+        if (totalAnnonce === null && typeof data?.count === 'number') {
+          totalAnnonce = data.count;
+        }
+
+        // Deduplication par identifiant serveur : une page peut se recouper
+        // avec la precedente si des lignes sont inserees pendant le parcours.
+        for (const u of lot) {
+          if (!parId.has(u.id)) parId.set(u.id, u);
+        }
+
+        pages += 1;
+        offset += lot.length;
+
+        if (lot.length < PAGE_SIZE) break;
+        if (totalAnnonce !== null && offset >= totalAnnonce) break;
+        if (pages >= MAX_PAGES) {
+          plafondAtteint = true;
+          break;
+        }
       }
 
-      setUsers(data.users || []);
+      if (!monte.current) return;
+
+      setUsers(Array.from(parId.values()));
+
+      if (totalAnnonce !== null && (plafondAtteint || parId.size < totalAnnonce)) {
+        setTronque({
+          affichees: parId.size,
+          annoncees: totalAnnonce,
+          plafond: plafondAtteint,
+        });
+      }
     } catch (err) {
-      setError(err.message || 'Erreur inattendue.');
+      if (monte.current) setError(err.message || 'Erreur inattendue.');
     } finally {
-      setLoading(false);
+      if (monte.current) setLoading(false);
     }
   };
 
   const loadUserDetail = async (userId) => {
     try {
-      const token = await getToken();
       const { data, error: err } = await invokeEdge(
         'jaspay-admin-users',
         `/api/admin/users/${userId}`,
@@ -79,7 +152,7 @@ export default function AdminUsers() {
   const handleSuspend = async (userId, email) => {
     if (!window.confirm(`Voulez-vous vraiment suspendre le compte ${email} ?`)) return;
     try {
-      const { data, error: err } = await invokeEdge(
+      const { error: err } = await invokeEdge(
         'jaspay-admin-users',
         `/api/admin/users/${userId}/suspend`,
         'POST'
@@ -97,7 +170,7 @@ export default function AdminUsers() {
   const handleReactivate = async (userId, email) => {
     if (!window.confirm(`Voulez-vous vraiment réactiver le compte ${email} ?`)) return;
     try {
-      const { data, error: err } = await invokeEdge(
+      const { error: err } = await invokeEdge(
         'jaspay-admin-users',
         `/api/admin/users/${userId}/reactivate`,
         'POST'
@@ -115,7 +188,7 @@ export default function AdminUsers() {
   const handleDelete = async (userId, email) => {
     if (!window.confirm(`ATTENTION : Voulez-vous vraiment supprimer définitivement le compte ${email} ? Cette action est irréversible.`)) return;
     try {
-      const { data, error: err } = await invokeEdge(
+      const { error: err } = await invokeEdge(
         'jaspay-admin-users',
         `/api/admin/users/${userId}`,
         'DELETE'
@@ -134,7 +207,7 @@ export default function AdminUsers() {
 
   const handleAssignRole = async (userId, role) => {
     try {
-      const { data, error: err } = await invokeEdge(
+      const { error: err } = await invokeEdge(
         'jaspay-admin-users',
         `/api/admin/users/${userId}/roles`,
         'POST',
@@ -153,7 +226,7 @@ export default function AdminUsers() {
 
   const handleRevokeRole = async (userId, role) => {
     try {
-      const { data, error: err } = await invokeEdge(
+      const { error: err } = await invokeEdge(
         'jaspay-admin-users',
         `/api/admin/users/${userId}/roles/${role}`,
         'DELETE'
@@ -198,8 +271,20 @@ export default function AdminUsers() {
       </div>
 
       {error && (
-        <div className="p-3 bg-danger/20 border border-danger/40 text-danger text-sm rounded-lg">
+        <div role="alert" className="p-3 bg-danger/20 border border-danger/40 text-danger text-sm rounded-lg">
           {error}
+        </div>
+      )}
+
+      {/* Liste partielle : on le dit, on ne laisse pas croire a un annuaire complet. */}
+      {tronque && (
+        <div role="alert" className="p-3 bg-amber-500/20 border border-amber-500/40 text-amber-200 text-sm rounded-lg">
+          Liste potentiellement incomplète : {tronque.affichees} utilisateur(s) affiché(s)
+          {' '}pour {tronque.annoncees} annoncé(s) par le serveur.
+          {tronque.plafond
+            ? ' Le nombre maximal de pages a été atteint.'
+            : ' Le total dépasse ce qui a pu être chargé.'}
+          {' '}Affinez la recherche ou les filtres pour réduire le volume.
         </div>
       )}
 

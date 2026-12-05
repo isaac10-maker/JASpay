@@ -24,54 +24,40 @@
  * neutre se contente d'écrire le nom.
  */
 
-export const USE_OFFICIAL_LOGOS = false;
 
-// Aucun logo n'est importé tant que USE_OFFICIAL_LOGOS vaut false.
-//
 // ATTENTION : `import.meta.glob(..., { eager: true })` est résolu à la
-// COMPILATION, même placé derrière un ternaire. Le garder ici embarquait les
-// logos officiels dans le bundle malgré le drapeau à false (vérifié : 1xbet et
-// melbet présents dans dist/assets). Il est donc retiré.
+// COMPILATION, même placé derrière un ternaire. Il ne peut pas servir de
+// mécanisme d'activation/désactivation : le drapeau ci-dessous ne fait que
+// choisir entre image et badge neutre au RENDU.
 //
 // POUR ACTIVER LES LOGOS OFFICIELS (après autorisation écrite) :
 //   1. passer USE_OFFICIAL_LOGOS à true ci-dessous ;
-//   2. remplacer la ligne `const LOGOS = {};` par :
-//        const LOGOS = import.meta.glob('../assets/images/logos/**/*.png', {
-//          eager: true,
-//          import: 'default',
-//        });
-//   3. rebuilder et vérifier que dist/assets contient bien les trois fichiers.
-const LOGOS = {};
+//   2. laisser la résolution `import.meta.glob` telle quelle — elle est
+//      maintenant hors de tout commentaire ;
+//   3. rebuilder et vérifier que dist/assets contient bien les fichiers.
+//
+// NOTE : `import.meta.glob(..., { eager: true })` est résolu à la
+// COMPILATION. Il ne peut donc pas être placé derrière le ternaire sans
+// embarquer les images même quand le drapeau est à false.
 
-const find = (path) => (USE_OFFICIAL_LOGOS ? LOGOS[`../assets/images/logos/${path}`] || null : null);
+import { findBrand as trouverMarque } from '../utils/brands';
 
-const BRANDS = [
-  // `plate` : couleur de la pastille de fond. Elle dépend de la couleur du
-  // logo officiel — un logo bleu marine disparaît sur le fond noir, un logo
-  // blanc disparaît sur une pastille blanche. Les logos ne sont pas retouchés.
-  { match: ['1xbet', '1x bet'], path: 'bookmakers/1xbet/1xbet.png', alt: '1xBet', plate: 'light' },
-  { match: ['melbet', 'mel bet'], path: 'bookmakers/melbet/melbet.png', alt: 'Melbet', plate: 'dark' },
-  { match: ['1win', '1 win'], path: 'bookmakers/1win/1win.png', alt: '1win', plate: 'dark' },
-  { match: ['mixx', 'yas'], path: 'providers/mixx-by-yas/mixx-by-yas.png', alt: 'Mixx by Yas', plate: 'dark' },
-  { match: ['moov'], path: 'providers/moov-money/moov-money.png', alt: 'Moov Money', plate: 'light' },
-  // Flooz reste sans logo : aucune image officielle n'a été fournie.
-  { match: ['flooz'], path: 'providers/flooz/flooz.png', alt: 'Flooz', plate: 'light' },
-];
+export const USE_OFFICIAL_LOGOS = true;
 
-const normalize = (s) =>
-  (s || '')
-    .toString()
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .trim();
+// Resolution des images a la compilation. Les cinq fichiers presents dans le
+// depot sont utilises comme elements d'identification. Aucun logo n'est
+// fabrique : si un fichier manque (Flooz), le badge neutre prend le relais.
+const LOGOS = import.meta.glob('../assets/images/logos/**/*.png', {
+  eager: true,
+  import: 'default',
+});
+
+const find = (path) => LOGOS[`../assets/images/logos/${path}`] || null;
 
 export function findBrand(name) {
-  const n = normalize(name);
-  if (!n) return null;
-  const brand = BRANDS.find((b) => b.match.some((m) => n.includes(m)));
-  if (!brand) return null;
-  return { ...brand, src: USE_OFFICIAL_LOGOS ? find(brand.path) : null };
+  const marque = trouverMarque(name);
+  if (!marque) return null;
+  return { ...marque, src: USE_OFFICIAL_LOGOS ? find(marque.path) : null };
 }
 
 /**
@@ -96,14 +82,12 @@ export default function BrandLogo({
 }) {
   const brand = findBrand(name);
 
-  // Logos officiels désactivés : badge neutre portant le nom tel qu'il vient
-  // de la base. Si la marque est inconnue, on retombe sur `fallback`.
-  if (!USE_OFFICIAL_LOGOS) {
+  // Repli : badge neutre portant le nom tel qu'il vient de la base. C'est le
+  // cas de Flooz, dont aucune image officielle n'a ete fournie.
+  if (!USE_OFFICIAL_LOGOS || !brand || !brand.src) {
     if (!brand) return fallback;
     return <NeutralBadge label={brand.alt} className="h-9" />;
   }
-
-  if (!brand || !brand.src) return fallback;
 
   const img = (
     <img

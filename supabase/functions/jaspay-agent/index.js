@@ -12,6 +12,8 @@
 // (BOOT_ERROR / 503). On utilise fetch + PostgREST directement.
 // Deno.serve(handler) est obligatoire en fin de fichier.
 
+import { masquerChamps, redigerMessage } from '../_shared/redaction.js';
+
 const ALLOWED_ORIGINS = [
   'https://jaspay.vercel.app',
   'http://localhost:5173',
@@ -129,6 +131,47 @@ async function getUserIdFromToken(token) {
     const user = await res.json();
     return user && user.id ? user.id : null;
   } catch {
+    return null;
+  }
+}
+
+// Signe une URL temporaire vers un objet du bucket prive payment-proofs.
+//
+// Le bucket reste prive : c'est l'URL qui porte la signature et la date
+// d'expiration, pas le bucket. Duree transmise en secondes (60 par defaut).
+// Renvoie l'URL signee, ou null en cas d'echec.
+async function signerPreuve(chemin, dureeSecondes) {
+  const base = Deno.env.get('SUPABASE_URL');
+  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+
+  try {
+    const res = await fetch(base + '/storage/v1/object/sign/payment-proofs/' + chemin, {
+      method: 'POST',
+      headers: {
+        apikey: key,
+        Authorization: 'Bearer ' + key,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ expiresIn: dureeSecondes }),
+    });
+
+    if (!res.ok) {
+      const text = await res.text();
+      console.error('[jaspay-agent] Signature de preuve refusee :', res.status, text);
+      return null;
+    }
+
+    const json = await res.json();
+
+    // Le service renvoie un chemin relatif (/object/sign/...) : on le prefixe
+    // avec l'origine Storage pour que le frontend puisse l'ouvrir tel quel.
+    if (!json || !json.signedURL) return null;
+    return base + '/storage/v1' + json.signedURL;
+  } catch (err) {
+    console.error(
+      '[jaspay-agent] Signature de preuve impossible :',
+      err && err.message ? err.message : err
+    );
     return null;
   }
 }
@@ -285,12 +328,105 @@ async function handler(req) {
       let emails = {};
       if (rows.length > 0) emails = await fetchAuthUserEmails();
 
+      // `select=*` remonte toutes les colonnes, dont bookmaker_otp_code.
+      // L'agent n'a pas besoin de LIRE l'OTP depuis une liste : il le saisit
+      // chez le bookmaker. On masque donc la valeur avant de repondre, en
+      // conservant la cle pour que l'interface puisse signaler sa presence.
       const transactions = rows.map((r) => ({
-        ...r,
+        ...masquerChamps(r),
         user: { email: emails[r.user_id] || null },
       }));
 
       return jsonResponse({ transactions, count: transactions.length }, 200, cors);
+    }
+
+    // --- GET /api/agent/transactions/:id/proof ---
+    //
+    // Renvoie une URL signee de courte duree vers la capture du recu de depot.
+    //
+    // Pourquoi un endpoint dedie et pas un bucket public : la preuve contient
+    // un montant, une heure et parfois un numero. Elle ne doit etre lisible
+    // que par les personnes qui traitent la transaction.
+    //
+    // Regles d'acces appliquees ici, en plus de celles deja verifiees pour
+    // toutes les routes de cette fonction (JWT valide, role agent/admin/super
+    // admin, compte actif, session administrative ouverte) :
+    //   - la transaction doit exister ;
+    //   - un agent simple n'y accede que si la transaction lui est affectee ;
+    //   - un admin / super_admin y accede sans restriction d'affectation ;
+    //   - le chemin stocke doit commencer par l'identifiant du proprietaire
+    //     de la transaction, pour qu'aucun chemin forge ne donne acces au
+    //     dossier d'un autre utilisateur.
+    const proofMatch = path.match(/^\/api\/agent\/transactions\/([a-f0-9-]+)\/proof$/);
+    if (proofMatch && req.method === 'GET') {
+      const transactionId = proofMatch[1];
+
+      const tx = await restGetOne(
+        'transactions?select=id,user_id,assigned_agent_id,payment_proof_path,transaction_type,status' +
+          '&id=eq.' +
+          encodeURIComponent(transactionId)
+      );
+
+      if (!tx) {
+        return jsonResponse({ error: 'Transaction introuvable' }, 404, cors);
+      }
+
+      // Un agent simple n'accede qu'aux transactions qui lui sont affectees.
+      // Un admin ou super_admin n'a pas cette restriction.
+      if (!isAdminOrSuper && tx.assigned_agent_id !== userId) {
+        return jsonResponse(
+          { error: 'Cette transaction ne vous est pas affectée.' },
+          403,
+          cors
+        );
+      }
+
+      if (!tx.payment_proof_path) {
+        return jsonResponse(
+          { error: "Aucune preuve n'est jointe à cette transaction." },
+          404,
+          cors
+        );
+      }
+
+      // Le chemin doit rester dans le dossier du proprietaire de la
+      // transaction. Un chemin forge vers un autre dossier est refuse.
+      const prefixeAttendu = tx.user_id + '/';
+      if (!tx.payment_proof_path.startsWith(prefixeAttendu)) {
+        console.error(
+          '[jaspay-agent] Chemin de preuve incoherent pour la transaction',
+          transactionId
+        );
+        return jsonResponse(
+          { error: 'Chemin de preuve invalide pour cette transaction.' },
+          403,
+          cors
+        );
+      }
+
+      // URL signee de 60 secondes. Jamais d'URL permanente, jamais de bucket
+      // public : l'objet reste prive et l'URL expire.
+      const signed = await signerPreuve(tx.payment_proof_path, 60);
+
+      if (!signed) {
+        return jsonResponse(
+          { error: 'Impossible de générer un accès à la preuve.' },
+          500,
+          cors
+        );
+      }
+
+      return jsonResponse(
+        {
+          url: signed,
+          expires_in: 60,
+          transaction_id: tx.id,
+          transaction_type: tx.transaction_type,
+          status: tx.status,
+        },
+        200,
+        cors
+      );
     }
 
     // --- POST /api/agent/transactions/:id/process ---

@@ -553,6 +553,42 @@ async function handler(req) {
 
       const { data, error, count } = await query;
 
+      // Le total renvoye doit etre le total FILTRE, pas la taille de la page.
+      //
+      // Mesure sur banc : avec .range(), PostgREST ne calcule pas le decompte
+      // et repond `Content-Range: 0-199/*`. supabase-js renvoie alors
+      // `count === null`, et le repli ci-dessous valait `pageUsers.length`.
+      // Consequence : `count` valait 200 quel que soit le nombre reel de
+      // comptes, et une pagination qui compare l'avancement a `count`
+      // s'arretait a la premiere page en croyant avoir tout lu. C'est
+      // exactement ce que la pagination de AdminUsers doit eviter.
+      //
+      // On refait donc un comptage explicite, avec les MEMES filtres et sans
+      // pagination, uniquement lorsque le pilote n'a pas fourni le total.
+      let totalFiltre = count;
+
+      if (typeof totalFiltre !== 'number') {
+        let requeteComptage = supabaseAdmin
+          .from('profiles')
+          .select('id', { count: 'exact', head: true });
+
+        if (search) requeteComptage = requeteComptage.ilike('email', `%${search}%`);
+        if (isActiveParam !== undefined && isActiveParam !== '') {
+          requeteComptage = requeteComptage.eq('is_active', isActiveParam === 'true');
+        }
+        if (matchingUserIds !== null) {
+          requeteComptage = requeteComptage.in('id', matchingUserIds);
+        }
+
+        const comptage = await requeteComptage;
+
+        if (comptage.error) {
+          console.error('[jaspay-admin-users] comptage filtre:', comptage.error.message);
+        } else if (typeof comptage.count === 'number') {
+          totalFiltre = comptage.count;
+        }
+      }
+
       // PostgREST repond 416 (PGRST103, Requested range not satisfiable)
       // quand l offset depasse le nombre de lignes. Ce n est PAS une erreur :
       // la page demandee est simplement vide, et le total reste exploitable.
@@ -608,7 +644,7 @@ async function handler(req) {
             updated_at: u.updated_at,
           })),
           // Total FILTRE renvoye par le serveur, pas la taille de la page.
-          count: typeof count === 'number' ? count : pageUsers.length,
+          count: typeof totalFiltre === 'number' ? totalFiltre : pageUsers.length,
           limit,
           offset,
         }),

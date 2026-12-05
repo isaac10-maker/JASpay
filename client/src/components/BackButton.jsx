@@ -59,7 +59,11 @@ export default function BackButton({
         onClick={handleClick}
         aria-label={label}
         title={label}
-        className="btn-scan group relative overflow-hidden inline-flex items-center gap-0 hover:gap-2 h-11 min-w-[2.75rem] pl-0 pr-0 hover:pr-4 rounded-full
+        // `overflow-hidden` est INDISPENSABLE ici : `btn-scan::before` est un
+        // balayage lumineux large de 100 % qui se deplace de -100 % a +100 %.
+        // Sans decoupe, il deborde du bouton et laisse une tache grise
+        // flottante a sa droite (constate en capture, corrige).
+        className="btn-scan group relative overflow-hidden inline-flex items-center gap-2 h-11 pl-0 pr-4 rounded-full
                    bg-space-900/70 backdrop-blur-md border border-electric-500/30
                    text-white/80 hover:text-white
                    shadow-[0_0_0_0_rgba(14,165,233,0)] hover:shadow-[0_0_24px_0_rgba(14,165,233,0.45)]
@@ -92,13 +96,12 @@ export default function BackButton({
           </svg>
         </span>
 
-        {/* Libellé : replié au repos, déployé au survol et au focus clavier */}
+        {/* Libellé toujours visible.
+            Il était replié en `max-w-0 opacity-0` et ne se déployait qu au
+            survol ou au focus clavier. Sur écran tactile il n existe pas de
+            survol : le bouton se réduisait à une flèche sans intitulé. */}
         <span
-          className="relative z-10 max-w-0 overflow-hidden whitespace-nowrap text-sm font-medium
-                     opacity-0 translate-x-1
-                     transition-all duration-300 ease-out
-                     group-hover:max-w-[16rem] group-hover:opacity-100 group-hover:translate-x-0
-                     group-focus-visible:max-w-[16rem] group-focus-visible:opacity-100 group-focus-visible:translate-x-0"
+          className="relative z-10 text-sm font-medium whitespace-nowrap pr-4"
         >
           {label}
         </span>

@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import BackButton from '../components/BackButton';
 
@@ -25,12 +26,12 @@ export default function CGU() {
                     Déconnexion
                   </button>
                 ) : null}
-                <a
-                  href="/login"
+                <Link
+                  to="/login"
                   className="text-sm font-medium text-white/60 hover:text-electric-400 transition-colors"
                 >
                   Connexion
-                </a>
+                </Link>
               </div>
             </div>
           </div>

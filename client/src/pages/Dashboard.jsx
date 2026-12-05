@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../hooks/useAuth';
 import { supabase } from '../lib/supabase';
@@ -6,7 +7,7 @@ import PageDecor from '../components/PageDecor';
 import jaspayMark from '../assets/images/logos/jaspay-mark.png';
 
 export default function Dashboard() {
-  const { user, profile, signOut, isAdmin, isSuperAdmin, isAgent, isModerator } = useAuth();
+  const { user, profile, isAdmin, isSuperAdmin, isAgent, isModerator } = useAuth();
   const [stats, setStats] = useState({
     totalTransactions: 0,
     pendingTransactions: 0,
@@ -83,23 +84,29 @@ export default function Dashboard() {
           <h1 className="text-4xl md:text-5xl font-bold text-white mb-4 tracking-tight">
             Bienvenue sur <span className="text-electric-400">JASpay</span>
           </h1>
+
+          {/* Le libelle du role etait calcule puis jamais rendu : l utilisateur
+              ne voyait nulle part sous quel role il agit. */}
+          {profile && (
+            <p className="mb-3 inline-flex items-center gap-2 text-xs font-medium text-electric-300 bg-electric-500/10 border border-electric-500/25 rounded-full px-3 py-1">
+              Compte {roleLabel}
+            </p>
+          )}
           <p className="text-xl text-gray-300 mb-8 max-w-2xl mx-auto leading-relaxed">
             Gérez vos dépôts et retraits vers vos comptes bookmaker en toute sécurité.
             1xBet, MelBet et 1Win — Mobile Money Mixx by Yas ou Moov Money.
           </p>
           <div className="flex flex-col sm:flex-row justify-center gap-4">
-            <button
-              onClick={() => (window.location.href = '/depot')}
-              className="btn-primary px-8 py-4 text-lg"
-            >
+            {/* Link et non window.location.href : une affectation a
+                window.location provoque un RECHARGEMENT COMPLET de
+                l'application, donc la perte de l'etat et un aller-retour
+                reseau inutile. Le routeur gere deja la navigation. */}
+            <Link to="/depot" className="btn-primary px-8 py-4 text-lg text-center">
               Effectuer un dépôt
-            </button>
-            <button
-              onClick={() => (window.location.href = '/retrait')}
-              className="btn-secondary px-8 py-4 text-lg border-white/30"
-            >
+            </Link>
+            <Link to="/retrait" className="btn-secondary px-8 py-4 text-lg border-white/30 text-center">
               Effectuer un retrait
-            </button>
+            </Link>
           </div>
         </div>
       </header>
@@ -136,12 +143,12 @@ export default function Dashboard() {
             <p className="text-gray-400">Choisissez votre opération suivante</p>
           </div>
           {isAdminOrAgent && (
-            <a
-              href="/admin"
+            <Link
+              to="/admin"
               className="btn-secondary px-6 py-2.5 text-sm border-white/30"
             >
               Espace administration
-            </a>
+            </Link>
           )}
         </div>
 
@@ -268,12 +275,12 @@ export default function Dashboard() {
             JASpay — Plateforme de paiement sécurisée. Propulsé par Supabase.
           </p>
           <div className="flex gap-6">
-            <a href="/cgu" className="text-sm text-gray-400 hover:text-electric-400 transition-colors">
+            <Link to="/cgu" className="text-sm text-gray-400 hover:text-electric-400 transition-colors">
               CGU
-            </a>
-            <a href="/confidentialite" className="text-sm text-gray-400 hover:text-electric-400 transition-colors">
+            </Link>
+            <Link to="/confidentialite" className="text-sm text-gray-400 hover:text-electric-400 transition-colors">
               Confidentialité
-            </a>
+            </Link>
           </div>
         </div>
       </footer>

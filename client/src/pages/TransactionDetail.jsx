@@ -1,26 +1,13 @@
+import {
+  getStatusLabel,
+  getStatusColor,
+  getStatusBorder,
+} from '../utils/transactionStatus';
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import BackButton from '../components/BackButton';
 import PageShell from '../components/PageShell';
-
-const STATUS_LABELS = {
-  pending: 'En attente',
-  processing: 'En cours de traitement',
-  awaiting_user_action: 'Action utilisateur requise',
-  completed: 'Validée',
-  rejected: 'Rejetée',
-  cancelled: 'Annulée',
-};
-
-const STATUS_COLORS = {
-  pending: 'text-electric-500',
-  processing: 'text-electric-500',
-  awaiting_user_action: 'text-orange-400',
-  completed: 'text-success-500',
-  rejected: 'text-danger',
-  cancelled: 'text-gray-400',
-};
 
 const TYPE_LABELS = {
   deposit: 'Dépôt',
@@ -65,9 +52,7 @@ export default function TransactionDetail() {
     }
   };
 
-  const getStatusColor = (status) => STATUS_COLORS[status] || 'text-gray-400';
-  const getStatusLabel = (status) => STATUS_LABELS[status] || status;
-  const getTypeLabel = (type) => TYPE_LABELS[type] || type;
+      const getTypeLabel = (type) => TYPE_LABELS[type] || type;
 
   if (loading) {
     return (
@@ -172,7 +157,7 @@ export default function TransactionDetail() {
             <h2 className="text-lg font-bold text-white mb-4">Statut</h2>
             <div className="flex items-center gap-3 mb-6">
               <span
-                className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold border ${getStatusColor(transaction.status)} border-${getStatusColor(transaction.status) === 'text-success-500' ? 'success-100' : getStatusColor(transaction.status) === 'text-danger' ? 'danger/10' : 'gray-100'}`}
+                className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold border ${getStatusColor(transaction.status)} ${getStatusBorder(transaction.status)}`}
               >
                 {getStatusLabel(transaction.status)}
               </span>

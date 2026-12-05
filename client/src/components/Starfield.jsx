@@ -15,12 +15,11 @@ function randomPosition(max) {
   return Math.floor(Math.random() * max);
 }
 
-function generateStarShadows(count, size) {
+function generateStarShadows(count) {
   const shadows = [];
   for (let i = 0; i < count; i++) {
     const x = randomPosition(2000);
     const y = randomPosition(2000);
-    const opacity = (0.3 + Math.random() * 0.7).toFixed(2);
     const color = Math.random() > 0.8 ? '#a5f3fc' : '#ffffff'; // quelques étoiles bleu clair
     shadows.push(`${x}px ${y}px ${color}`);
   }
@@ -50,7 +49,7 @@ export default function Starfield() {
           width: '1px',
           height: '1px',
           background: 'transparent',
-          boxShadow: generateStarShadows(STAR_COUNT_1, 1),
+          boxShadow: generateStarShadows(STAR_COUNT_1),
           animation: animationStyle,
           animationDuration: '50s',
         }}
@@ -64,7 +63,7 @@ export default function Starfield() {
           width: '2px',
           height: '2px',
           background: 'transparent',
-          boxShadow: generateStarShadows(STAR_COUNT_2, 2),
+          boxShadow: generateStarShadows(STAR_COUNT_2),
           animation: animationStyle,
           animationDuration: '100s',
         }}
@@ -78,7 +77,7 @@ export default function Starfield() {
           width: '3px',
           height: '3px',
           background: 'transparent',
-          boxShadow: generateStarShadows(STAR_COUNT_3, 3),
+          boxShadow: generateStarShadows(STAR_COUNT_3),
           animation: animationStyle,
           animationDuration: '150s',
         }}

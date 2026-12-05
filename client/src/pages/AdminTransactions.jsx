@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { supabase } from '../lib/supabase';
 import { invokeEdge } from '../lib/edgeFunctions';
 import BackButton from '../components/BackButton';
 
@@ -29,22 +28,16 @@ export default function AdminTransactions() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
-  const [isAgentView, setIsAgentView] = useState(false);
+  const [isAgentView, _setIsAgentView] = useState(false);
 
   useEffect(() => {
     loadTransactions();
   }, [filterStatus, isAgentView]);
 
-  const getToken = async () => {
-    const { data: { session } } = await supabase.auth.getSession();
-    return session?.access_token || '';
-  };
-
   const loadTransactions = async () => {
     setLoading(true);
     setError('');
     try {
-      const token = await getToken();
       const params = new URLSearchParams();
       if (filterStatus !== 'all') params.set('status', filterStatus);
 
@@ -72,7 +65,7 @@ export default function AdminTransactions() {
 
   const handleProcess = async (txId, newStatus, notes) => {
     try {
-      const { data, error: err } = await invokeEdge(
+      const { error: err } = await invokeEdge(
         'jaspay-agent',
         `/api/agent/transactions/${txId}/process`,
         'POST',

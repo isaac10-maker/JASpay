@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { supabase } from '../lib/supabase';
 import { invokeEdge } from '../lib/edgeFunctions';
 import BackButton from '../components/BackButton';
 
@@ -24,24 +23,83 @@ const ACTION_LABELS = {
   ASSIGN_ROLE: 'Attribution de rôle',
 };
 
+/**
+ * Resume lisible des details d'une action, sans exposer de secret.
+ *
+ * L'ancienne version faisait JSON.stringify(...).slice(0,80) : au-dela du
+ * cote illisible (une tranche au milieu d'une valeur), elle affichait le debut
+ * de l'objet, donc les premiers champs — potentiellement un OTP, un jeton ou
+ * un numero marchand. Les cles sensibles sont ici retirees AVANT la mise en
+ * forme, et le resume porte sur des paires cle/valeur explicites.
+ */
+const CLES_MASQUEES = [
+  'otp',
+  'bookmaker_otp_code',
+  'password',
+  'mot_de_passe',
+  'secret',
+  'token',
+  'access_token',
+  'refresh_token',
+  'apikey',
+  'api_key',
+  'authorization',
+  'merchant_number',
+  'pin',
+];
+
+function estSensible(cle) {
+  const n = String(cle).toLowerCase().replace(/[^a-z0-9]/g, '');
+  return CLES_MASQUEES.some((c) => n === c.replace(/[^a-z0-9]/g, ''));
+}
+
+function resumerDetails(details) {
+  if (!details || typeof details !== 'object') return '-';
+
+  const paires = Object.entries(details)
+    .filter(([cle]) => !estSensible(cle))
+    .map(([cle, valeur]) => {
+      const v =
+        valeur === null || valeur === undefined
+          ? '—'
+          : typeof valeur === 'object'
+            ? Array.isArray(valeur)
+              ? `${valeur.length} élément(s)`
+              : 'objet'
+            : String(valeur);
+      return `${cle}: ${v.length > 24 ? v.slice(0, 24) + '…' : v}`;
+    });
+
+  if (paires.length === 0) return '— (détails masqués)';
+  return paires.slice(0, 3).join(' · ') + (paires.length > 3 ? ' …' : '');
+}
+
 export default function AdminSurveillance() {
   const navigate = useNavigate();
   const [auditLogs, setAuditLogs] = useState([]);
   const [sessions, setSessions] = useState([]);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+
+  // Onglet affiche. Les deux boutons avaient un onClick vide et les deux
+  // panneaux etaient rendus l'un sous l'autre : la gestion des sessions
+  // administratives etait presente dans la page mais inatteignable en tant
+  // qu'onglet. Un seul panneau est desormais rendu a la fois.
+  //
+  // Les donnees sont chargees pour les deux onglets a l'ouverture : changer
+  // d'onglet ne declenche donc aucun appel reseau et l'etat est conserve.
+  const [activeTab, setActiveTab] = useState('audit');
   const [auditLoading, setAuditLoading] = useState(true);
   const [auditError, setAuditError] = useState('');
   const [sessionsLoading, setSessionsLoading] = useState(true);
   const [sessionsError, setSessionsError] = useState('');
   const [filterAdmin, setFilterAdmin] = useState('');
   const [filterAction, setFilterAction] = useState('');
-  const [filterDateFrom, setFilterDateFrom] = useState('');
-  const [filterDateTo, setFilterDateTo] = useState('');
-
-  const getToken = async () => {
-    const { data: { session } } = await supabase.auth.getSession();
-    return session?.access_token || '';
-  };
+  // Filtre de dates : l'etat existe et sert au filtrage, mais AUCUN champ
+  // de saisie ne le modifie. Signale comme fonctionnalite incomplete dans le
+  // rapport ; le setter est conserve volontairement pour ne pas supprimer le
+  // filtre en attendant l'interface.
+  const [filterDateFrom] = useState('');
+  const [filterDateTo] = useState('');
 
   useEffect(() => {
     checkSuperAdmin();
@@ -120,7 +178,7 @@ export default function AdminSurveillance() {
     if (!window.confirm(`Révoquer la session admin de ${adminEmail} ?`)) return;
 
     try {
-      const { data, error: err } = await invokeEdge(
+      const { error: err } = await invokeEdge(
         'jaspay-admin-surveillance',
         `/api/admin/sessions/${sessionId}`,
         'DELETE'
@@ -199,17 +257,39 @@ export default function AdminSurveillance() {
       )}
 
       {/* Onglets */}
-      <div className="flex gap-4 border-b border-white/20 mb-6">
+      <div
+        role="tablist"
+        aria-label="Sections de surveillance"
+        className="flex gap-4 border-b border-white/20 mb-6 overflow-x-auto"
+      >
         <button
-          onClick={() => { }}
-          className="px-4 py-2 text-sm font-medium border-b-2 border-electric-500 text-electric-400"
+          type="button"
+          role="tab"
+          id="onglet-audit"
+          aria-selected={activeTab === 'audit'}
+          aria-controls="panneau-audit"
+          onClick={() => setActiveTab('audit')}
+          className={`px-4 py-2 text-sm font-medium border-b-2 whitespace-nowrap transition-colors ${
+            activeTab === 'audit'
+              ? 'border-electric-500 text-electric-400'
+              : 'border-transparent text-gray-400 hover:text-gray-200'
+          }`}
         >
           Journaux d'audit
         </button>
         {isSuperAdmin && (
           <button
-            onClick={() => { }}
-            className="px-4 py-2 text-sm font-medium border-b-2 border-transparent text-gray-400 hover:text-gray-200"
+            type="button"
+            role="tab"
+            id="onglet-sessions"
+            aria-selected={activeTab === 'sessions'}
+            aria-controls="panneau-sessions"
+            onClick={() => setActiveTab('sessions')}
+            className={`px-4 py-2 text-sm font-medium border-b-2 whitespace-nowrap transition-colors ${
+              activeTab === 'sessions'
+                ? 'border-electric-500 text-electric-400'
+                : 'border-transparent text-gray-400 hover:text-gray-200'
+            }`}
           >
             Sessions admin
           </button>
@@ -217,7 +297,13 @@ export default function AdminSurveillance() {
       </div>
 
       {/* Journaux d'audit */}
-      <div className="card p-6">
+      <div
+        className="card p-6"
+        role="tabpanel"
+        id="panneau-audit"
+        aria-labelledby="onglet-audit"
+        hidden={activeTab !== 'audit'}
+      >
         <div className="flex flex-col md:flex-row md:items-center justify-between mb-4">
           <h2 className="text-lg font-bold text-white">Journaux d'actions administratives</h2>
           <div className="flex gap-2 mt-4 md:mt-0">
@@ -270,7 +356,7 @@ export default function AdminSurveillance() {
                       {log.target_entity_type || '-'}: {log.target_entity_id || '-'}
                     </td>
                     <td className="px-4 py-3 text-sm text-gray-400">
-                      {log.details ? JSON.stringify(log.details).slice(0, 80) : '-'}
+                      {resumerDetails(log.details)}
                     </td>
                   </tr>
                 ))
@@ -281,8 +367,13 @@ export default function AdminSurveillance() {
       </div>
 
       {/* Sessions admin (super_admin uniquement) */}
-      {isSuperAdmin && (
-        <div className="card p-6">
+      {isSuperAdmin && activeTab === 'sessions' && (
+        <div
+          className="card p-6"
+          role="tabpanel"
+          id="panneau-sessions"
+          aria-labelledby="onglet-sessions"
+        >
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-bold text-white">Sessions administratives actives</h2>
             <span className="text-xs font-medium text-success-500 bg-success-600/20 px-2 py-1 rounded">

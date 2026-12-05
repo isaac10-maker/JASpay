@@ -58,8 +58,6 @@ export default function BackgroundRotation() {
     return () => clearInterval(interval);
   }, [reducedMotion]);
 
-  const illustration = ILLUSTRATIONS[currentIndex];
-
   return (
     <div className="fixed inset-0 z-[-1] bg-space-900 overflow-hidden" aria-hidden="true">
       {/* Scène courante — toutes préchargées et empilées en fondu, pour que la

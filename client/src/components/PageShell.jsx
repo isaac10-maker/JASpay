@@ -1,7 +1,12 @@
 import { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import jaspayLogoIcon from '../assets/images/logos/jaspay-logo-icon.png';
+// Le wordmark officiel (1290x200, transparence) etait present dans le depot
+// mais importe par AUCUN composant. La barre utilisait jaspay-logo-icon.png :
+// 64x35, sans canal alpha, donc un ecran opaque dans la barre de toutes les
+// pages. Le mark sert aux emplacements carres et reduits.
+import jaspayWordmark from '../assets/images/logos/jaspay-wordmark.png';
+import jaspayMark from '../assets/images/logos/jaspay-mark.png';
 import MenuMarquee from './MenuMarquee';
 
 /**
@@ -60,17 +65,27 @@ export default function PageShell({ children, maxWidth = 'max-w-7xl' }) {
                   intégrée dans la barre existante. Le libellé texte prend le
                   relais sur les très petits écrans. */}
               <Link to="/" className="flex items-center gap-2 shrink-0" aria-label="JASpay — Accueil">
+                {/* Wordmark entier a partir de 640 px, mark seul en dessous :
+                    le wordmark reduit a 375 px deviendrait illisible, et le
+                    mark garde une proportion carree propre. */}
                 <img
-                  src={jaspayLogoIcon}
+                  src={jaspayWordmark}
                   alt="JASpay"
-                  className="h-6 sm:h-7 w-auto drop-shadow-[0_0_14px_rgba(14,165,233,0.35)]"
-                  width="64"
-                  height="35"
+                  className="hidden sm:block h-7 w-auto drop-shadow-[0_0_14px_rgba(14,165,233,0.35)]"
+                  width="1290"
+                  height="200"
                   decoding="async"
+                  fetchPriority="high"
                 />
-                <span className="hidden sm:inline text-base font-semibold tracking-tight text-white">
-                  JASpay
-                </span>
+                <img
+                  src={jaspayMark}
+                  alt="JASpay"
+                  className="sm:hidden h-8 w-8 rounded-lg"
+                  width="128"
+                  height="128"
+                  decoding="async"
+                  fetchPriority="high"
+                />
               </Link>
 
               {/* Liens — desktop */}

@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { supabase } from '../lib/supabase';
 import { invokeEdge } from '../lib/edgeFunctions';
 import BackButton from '../components/BackButton';
 
@@ -36,11 +35,6 @@ export default function AdminAnnouncements() {
     ends_at: '',
     display_days: [],
   });
-
-  const getToken = async () => {
-    const { data: { session } } = await supabase.auth.getSession();
-    return session?.access_token || '';
-  };
 
   useEffect(() => {
     loadAnnouncements();
@@ -101,7 +95,7 @@ export default function AdminAnnouncements() {
         display_days: form.display_days.length ? form.display_days : null,
       };
 
-      const { data, error: err } = isEditing && editingId
+      const { error: err } = isEditing && editingId
         ? await invokeEdge(
             'jaspay-admin-config',
             `/api/admin/announcements/${editingId}`,
@@ -140,10 +134,10 @@ export default function AdminAnnouncements() {
   };
 
   const handleToggleActive = async (id, currentActive, title) => {
-    if (!window.confirm(`Voulez-vous vraiment ${currentActive ? 'dépublicer' : 'publier'} l'annonce \"${title}\" ?`)) return;
+    if (!window.confirm(`Voulez-vous vraiment ${currentActive ? 'dépublicer' : 'publier'} l'annonce « ${title} » ?`)) return;
 
     try {
-      const { data, error: err } = await invokeEdge(
+      const { error: err } = await invokeEdge(
         'jaspay-admin-config',
         `/api/admin/announcements/${id}`,
         'PUT',
@@ -160,10 +154,10 @@ export default function AdminAnnouncements() {
   };
 
   const handleArchive = async (id, title) => {
-    if (!window.confirm(`ATTENTION : Voulez-vous vraiment archiver définitivement l'annonce \"${title}\" ? Cette action est irréversible.`)) return;
+    if (!window.confirm(`ATTENTION : Voulez-vous vraiment archiver définitivement l'annonce « ${title} » ? Cette action est irréversible.`)) return;
 
     try {
-      const { data, error: err } = await invokeEdge(
+      const { error: err } = await invokeEdge(
         'jaspay-admin-config',
         `/api/admin/announcements/${id}`,
         'DELETE'

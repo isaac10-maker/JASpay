@@ -1,31 +1,24 @@
+import { Link } from 'react-router-dom';
+import {
+  getStatusLabel,
+  getStatusColor,
+  getStatusBorder,
+  getTypeLabel,
+} from '../utils/transactionStatus';
 import { useState, useEffect } from 'react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../hooks/useAuth';
 import BackButton from '../components/BackButton';
 import PageShell from '../components/PageShell';
 
-const STATUS_LABELS = {
-  pending: 'En attente',
-  processing: 'En cours de traitement',
-  awaiting_user_action: 'Action utilisateur requise',
-  completed: 'Validée',
-  rejected: 'Rejetée',
-  cancelled: 'Annulée',
-};
-
-const STATUS_COLORS = {
-  pending: 'text-electric-500',
-  processing: 'text-electric-500',
-  awaiting_user_action: 'text-orange-400',
-  completed: 'text-success-500',
-  rejected: 'text-danger',
-  cancelled: 'text-gray-400',
-};
-
-const TYPE_LABELS = {
-  deposit: 'Dépôt',
-  withdrawal: 'Retrait',
-};
+// Classe de bordure du badge de statut.
+//
+// AVANT : `border-${getStatusColor(...) === 'text-success-500' ? 'success-100' : ...}`
+// construisait le nom de classe a l'execution. Tailwind lit le source pour
+// decider quelles classes generer : une classe assemblee par concatenation
+// n'existe dans aucun fichier, donc `border-success-100` n'etait JAMAIS
+// produite, et le badge s'affichait sans bordure. La table ci-dessous ecrit
+// chaque classe en toutes lettres.
 
 export default function Transactions() {
   const { user } = useAuth();
@@ -69,10 +62,7 @@ export default function Transactions() {
     }
   };
 
-  const getStatusColor = (status) => STATUS_COLORS[status] || 'text-gray-400';
-  const getStatusLabel = (status) => STATUS_LABELS[status] || status;
-  const getTypeLabel = (type) => TYPE_LABELS[type] || type;
-
+      
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -128,8 +118,8 @@ export default function Transactions() {
               Vous n'avez pas encore effectué de dépôt ou de retrait.
             </p>
             <div className="flex justify-center gap-3">
-              <a href="/depot" className="btn-primary">Effectuer un dépôt</a>
-              <a href="/retrait" className="btn-secondary">Effectuer un retrait</a>
+              <Link to="/depot" className="btn-primary">Effectuer un dépôt</Link>
+              <Link to="/retrait" className="btn-secondary">Effectuer un retrait</Link>
             </div>
           </div>
         ) : (
@@ -162,7 +152,7 @@ export default function Transactions() {
                       {tx.amount} {tx.currency}
                     </td>
                     <td className="px-4 py-3 text-sm">
-                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${getStatusColor(tx.status)} border-${getStatusColor(tx.status) === 'text-success-500' ? 'success-100' : getStatusColor(tx.status) === 'text-danger' ? 'danger/10' : 'gray-100'}`}>
+                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${getStatusColor(tx.status)} ${getStatusBorder(tx.status)}`}>
                         {getStatusLabel(tx.status)}
                       </span>
                     </td>
@@ -170,12 +160,12 @@ export default function Transactions() {
                       {new Date(tx.created_at).toLocaleDateString('fr-FR')}
                     </td>
                     <td className="px-4 py-3 text-sm">
-                      <a
-                        href={`/transactions/${tx.id}`}
+                      <Link
+                        to={`/transactions/${tx.id}`}
                         className="text-electric-500 font-medium hover:underline"
                       >
                         Détails
-                      </a>
+                      </Link>
                     </td>
                   </tr>
                 ))}

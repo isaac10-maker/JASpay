@@ -15,28 +15,49 @@ import { supabase } from '../lib/supabase';
 const MAX_MO = 5;
 const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
-export default function ProofUpload({ userId, value, onChange, disabled = false }) {
+export default function ProofUpload({
+  userId,
+  value,
+  onChange,
+  disabled = false,
+  onError = null,
+  onUploadingChange = null,
+}) {
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState('');
   const [apercu, setApercu] = useState(null);
+
+  // Remonte l'erreur au parent : sans cela, un echec d'envoi restait affiche
+  // uniquement a l'interieur du composant, et le bouton de validation restait
+  // actif alors que la preuve n'existait pas.
+  const signalerErreur = (message) => {
+    setErreur(message);
+    if (typeof onError === 'function') onError(message);
+  };
+
+  const changerEnvoi = (actif) => {
+    setEnvoi(actif);
+    if (typeof onUploadingChange === 'function') onUploadingChange(actif);
+  };
 
   const choisir = async (e) => {
     const fichier = e.target.files?.[0];
     if (!fichier) return;
 
     setErreur('');
+    if (typeof onError === 'function') onError('');
 
     if (!TYPES.includes(fichier.type)) {
-      setErreur('Format accepté : JPEG, PNG ou WebP.');
+      signalerErreur('Format accepté : JPEG, PNG ou WebP.');
       return;
     }
     if (fichier.size > MAX_MO * 1024 * 1024) {
-      setErreur(`La capture ne doit pas dépasser ${MAX_MO} Mo.`);
+      signalerErreur(`La capture ne doit pas dépasser ${MAX_MO} Mo.`);
       return;
     }
 
     setApercu(URL.createObjectURL(fichier));
-    setEnvoi(true);
+    changerEnvoi(true);
 
     try {
       const ext = fichier.name.split('.').pop()?.toLowerCase() || 'jpg';
@@ -47,12 +68,15 @@ export default function ProofUpload({ userId, value, onChange, disabled = false 
         .upload(chemin, fichier, { contentType: fichier.type, upsert: false });
 
       if (error) throw error;
+      // On ne valide le chemin qu'une fois l'objet reellement present dans le
+      // bucket : le serveur revalide ensuite son existence de son cote.
       onChange(chemin);
     } catch (err) {
-      setErreur(err.message || "L'envoi de la capture a échoué.");
+      signalerErreur(err.message || "L'envoi de la capture a échoué. Réessayez.");
       setApercu(null);
+      onChange('');
     } finally {
-      setEnvoi(false);
+      changerEnvoi(false);
     }
   };
 

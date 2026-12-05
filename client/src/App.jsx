@@ -23,18 +23,21 @@ import AdminConfig from './pages/AdminConfig';
 import AdminAnnouncements from './pages/AdminAnnouncements';
 import AdminSurveillance from './pages/AdminSurveillance';
 import Starfield from './components/Starfield';
+import NotFound from './pages/NotFound';
+import ErrorBoundary from './components/ErrorBoundary';
 
 export default function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <div className="min-h-screen">
+    <ErrorBoundary>
+      <AuthProvider>
+        <BrowserRouter>
+          <div className="min-h-screen">
           <Starfield />
           {/* La Navbar globale vivait ici et faisait 64 px de haut (fixed top-0). Aucun
               wrapper ne compensait cette hauteur, donc le haut de chaque page passait
               sous la barre. Elle est retirée : chaque section gère désormais sa propre
               barre (Navbar dans les pages publiques, barre admin dans AdminLayout). */}
-          <Routes>
+            <Routes>
             {/* Visiteurs uniquement : un utilisateur connecté est renvoyé à l'accueil */}
             <Route element={<PublicOnlyRoute />}>
               <Route path="/login" element={<Login />} />
@@ -74,10 +77,11 @@ export default function App() {
             </Route>
 
             {/* Adresse inconnue */}
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </div>
-      </BrowserRouter>
-    </AuthProvider>
+            <Route path="*" element={<NotFound />} />
+            </Routes>
+          </div>
+        </BrowserRouter>
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }
