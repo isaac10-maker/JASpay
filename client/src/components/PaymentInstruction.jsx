@@ -1,5 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import {
+  attendUnMontant,
+  codeSansLitteral,
+  formaterMontant,
+  resoudreMontant,
+} from '../utils/ussd';
 
 /**
  * PaymentInstruction — charte de paiement Mobile Money.
@@ -16,11 +22,18 @@ import { supabase } from '../lib/supabase';
  *  - `requires_receipt = true` (Mixx by Yas) : le dépôt part vers un numéro
  *    marchand sans prélèvement automatique. Une personne malveillante pourrait
  *    annuler l'opération, donc une capture du reçu est exigée.
+ *
+ * Le gabarit peut contenir `{MONTANT}` : il est remplacé par la somme réelle
+ * de l'opération. Tant que le montant n'est pas connu, on n'affiche pas un
+ * code à trou — on explique quoi faire. Le littéral « MONTANT » ne doit
+ * jamais apparaître à l'écran.
  */
 export default function PaymentInstruction({
   providerId,
   direction = 'deposit',
   instruction: instructionFournie = null,
+  montant = null,
+  montantConnu = false,
 }) {
   const [instructionChargee, setInstruction] = useState(null);
   const [chargement, setChargement] = useState(true);
@@ -65,16 +78,58 @@ export default function PaymentInstruction({
     };
   }, [providerId, direction, instructionFournie]);
 
-  if (chargement || !instruction || !instruction.ussd_code) return null;
+  // Resolution du gabarit, memoisee : le montant ne change pas pendant une
+  // etape du parcours. On refuse tout code qui contiendrait encore le
+  // litteral « MONTANT » : mieux vaut pas de code qu'une syntaxe fausse.
+  const resolution = useMemo(() => {
+    if (!instruction || !instruction.ussd_code) return null;
+    const r = resoudreMontant(instruction.ussd_code, montant);
+    if (r.code !== null && !codeSansLitteral(r.code)) {
+      return { code: null, montant: null, raison: 'montant_invalide' };
+    }
+    return r;
+  }, [instruction, montant]);
 
-  // Le code affiche est EXACTEMENT celui enregistre en base, sans concatenation.
-  //
-  // L'ancienne version ajoutait le mot litteral « montant# » apres le code des
-  // operateurs sans recu obligatoire. C'etait un gabarit a trou, pas une
-  // syntaxe : un utilisateur qui le composait tel quel envoyait « montant »
-  // a l'operateur. Aucune syntaxe n'est inventee ici : soit la base fournit le
-  // code complet, soit on affiche la marche a suivre sans code.
-  const codeAffiche = instruction.ussd_code;
+  if (chargement) return null;
+
+  // Aucune instruction exploitable : on le dit, au lieu de disparaitre
+  // silencieusement. Un bloc absent laissait l'utilisateur sans marche a
+  // suivre, sans comprendre pourquoi.
+  if (!instruction || !instruction.ussd_code) {
+    return (
+      <div className="mt-4 rounded-xl border border-amber-400/40 bg-amber-400/5 p-4">
+        <p className="text-sm font-semibold text-amber-200">
+          {direction === 'withdrawal' ? 'Consignes de retrait indisponibles' : 'Syntaxe de dépôt indisponible'}
+        </p>
+        <p className="text-xs text-gray-300 mt-1">
+          Aucune consigne n&apos;est enregistrée pour cet opérateur. Ne composez aucun code
+          de votre propre initiative : contactez le support avant d&apos;envoyer de l&apos;argent.
+        </p>
+      </div>
+    );
+  }
+
+  // Le code affiche vient de la base, augmenté de la seule substitution du
+  // montant. Aucun `*`, aucun `#`, aucun separateur n'est ajoute ou retire.
+  // L'ancienne version concaténait le mot litteral « montant# » : un
+  // utilisateur composait alors une syntaxe inexistante.
+  if (!resolution || resolution.code === null) {
+    const attendMontant = attendUnMontant(instruction.ussd_code);
+    return (
+      <div className="mt-4 rounded-xl border border-amber-400/40 bg-amber-400/5 p-4">
+        <p className="text-sm font-semibold text-amber-200">
+          {direction === 'withdrawal' ? 'Consignes de retrait indisponibles' : 'Syntaxe de dépôt indisponible'}
+        </p>
+        <p className="text-xs text-gray-300 mt-1">
+          {attendMontant && !montantConnu
+            ? 'Saisissez d’abord le montant de votre opération : la syntaxe en dépend.'
+            : 'Le montant saisi n’est pas valide. Vérifiez-le, puis revenez à cette étape.'}
+        </p>
+      </div>
+    );
+  }
+
+  const codeAffiche = resolution.code;
   const lienTel = `tel:${encodeURIComponent(codeAffiche)}`;
 
   // Verifie que le code se termine bien par le dieze attendu par les
@@ -95,7 +150,9 @@ export default function PaymentInstruction({
     <div className="mt-4 rounded-xl border border-electric-500/30 bg-electric-500/5 p-4">
       <div className="flex items-start justify-between gap-3 mb-3">
         <div>
-          <p className="text-sm font-semibold text-white">Syntaxe de dépôt</p>
+          <p className="text-sm font-semibold text-white">
+            {direction === 'withdrawal' ? 'Consignes de retrait' : 'Syntaxe de dépôt'}
+          </p>
           <p className="text-xs text-gray-300 mt-0.5">
             {instruction.merchant_name ? `Marchand : ${instruction.merchant_name}` : 'Numéro marchand'}
             {instruction.merchant_number ? ` — ${instruction.merchant_number}` : ''}
@@ -103,8 +160,16 @@ export default function PaymentInstruction({
         </div>
       </div>
 
+      {resolution.montant !== null && (
+        <p className="text-xs text-gray-300 mb-2">
+          Montant appliqué : <span className="font-semibold text-white">{formaterMontant(resolution.montant)}</span>
+        </p>
+      )}
+
+      {/* `font-mono` + `tracking-wide` : les `*` et `#` doivent se distinguer
+          sans ambiguite, c'est ce qui fait echouer une composition. */}
       <div className="rounded-lg bg-space-900/80 border border-white/10 px-3 py-2.5 mb-3">
-        <code className="text-electric-300 text-sm break-all font-mono select-all">{codeAffiche}</code>
+        <code className="text-electric-300 text-sm break-all font-mono tracking-wide select-all">{codeAffiche}</code>
       </div>
 
       {!codeComplet && (

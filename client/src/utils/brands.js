@@ -17,13 +17,33 @@
  * reconnue (pour l'affichage du nom), mais aucun logo n'est fabriqué.
  */
 
+// `hauteur` : classe Tailwind appliquee a l'image, quand la forme du fichier
+// l'impose. Le losange Moov Money est presque carre (420x384) : a la hauteur
+// commune de 28 px, il devient une vignette illisible. Les logos tres larges
+// (1xBet 420x119) gardent la hauteur par defaut.
+//
+// `plate` : couleur de la surface derriere le logo.
+//
+// Elle n'est pas decorative. Elle est deduite de la composition REELLE de
+// chaque fichier, mesuree sur les canaux alpha et les couleurs dominantes :
+//
+//   - 'light' (surface claire) : le logo contient des aplats sombres ou bleu
+//     marine. 1xBet a un « 1X » bleu marine qui disparait sur le fond nuit.
+//   - 'dark'  (surface sombre) : le logo est clair ou blanc. 1win est
+//     entierement blanc ; le poser sur une plaque blanche effacerait le mot.
+//   - 'auto'  : le logo porte sa propre pastille opaque (Moov Money a un
+//     losange orange plein). Aucune surface n'est ajoutee : elle creerait un
+//     cadre inutile autour d'un bloc deja opaque.
+//
+// Aucune image n'est retouchee, aucun filtre n'est applique : seule la
+// surface d'accueil change.
 export const MARQUES = [
-  { match: ['1xbet', '1x bet'], path: 'bookmakers/1xbet/1xbet.png', alt: '1xBet' },
-  { match: ['melbet', 'mel bet'], path: 'bookmakers/melbet/melbet.png', alt: 'Melbet' },
-  { match: ['1win', '1 win'], path: 'bookmakers/1win/1win.png', alt: '1win' },
-  { match: ['mixx', 'yas'], path: 'providers/mixx-by-yas/mixx-by-yas.png', alt: 'Mixx by Yas' },
-  { match: ['moov'], path: 'providers/moov-money/moov-money.png', alt: 'Moov Money' },
-  { match: ['flooz'], path: 'providers/flooz/flooz.png', alt: 'Flooz' },
+  { match: ['1xbet', '1x bet'], path: 'bookmakers/1xbet/1xbet.png', alt: '1xBet', plate: 'light' },
+  { match: ['melbet', 'mel bet'], path: 'bookmakers/melbet/melbet.png', alt: 'MelBet', plate: 'dark' },
+  { match: ['1win', '1 win'], path: 'bookmakers/1win/1win.png', alt: '1Win', plate: 'dark' },
+  { match: ['mixx', 'yas'], path: 'providers/mixx-by-yas/mixx-by-yas.png', alt: 'Mixx by Yas', plate: 'dark', hauteur: 'h-8' },
+  { match: ['moov'], path: 'providers/moov-money/moov-money.png', alt: 'Moov Money', plate: 'auto', hauteur: 'h-12' },
+  { match: ['flooz'], path: 'providers/flooz/flooz.png', alt: 'Flooz', plate: 'light' },
 ];
 
 /** Minuscules, sans accents, sans espaces superflus. */

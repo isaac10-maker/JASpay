@@ -4,7 +4,8 @@ import { invokeEdge } from '../lib/edgeFunctions';
 import { usePaymentConfig } from '../hooks/usePaymentConfig';
 import BackButton from '../components/BackButton';
 import PageShell from '../components/PageShell';
-import BrandLogo from '../components/BrandLogo';
+import { bloquerTouchesNumeriques, nettoyerSaisieNumerique } from '../utils/numericInput';
+import BrandLogo, { findBrand } from '../components/BrandLogo';
 
 const STEPS = {
   BOOKMAKER: 'bookmaker',
@@ -44,6 +45,7 @@ export default function Withdraw() {
     paymentMethods,
     reload,
     loading: configLoading,
+    methodsLoading,
     error: configError,
     loadPaymentMethods,
   } = usePaymentConfig('withdrawal');
@@ -320,7 +322,7 @@ export default function Withdraw() {
 
               <div className="space-y-3">
                 {bookmakers.map((b) => (
-                  <label key={b.id} className="flex items-center gap-3 cursor-pointer p-3 border rounded-lg hover:border-electric-500 hover:bg-white/10 transition-colors border-white/20">
+                  <label key={b.id} aria-label={b.name} className="flex items-center gap-3 cursor-pointer p-3 border rounded-lg hover:border-electric-500 hover:bg-white/10 transition-colors border-white/20">
                     <input
                       type="radio"
                       name="bookmaker_id"
@@ -329,11 +331,16 @@ export default function Withdraw() {
                       onChange={handleBookmakerChange}
                       className="w-4 h-4 text-electric-500"
                     />
-                    <BrandLogo name={b.name} className="h-7 w-auto max-w-[80px]" />
-                    <div className="min-w-0">
-                      <div className="font-medium text-white">{b.name}</div>
-                      <div className="text-xs text-gray-400">{b.technical_id}</div>
-                    </div>
+                    {/* Le logo officiel porte deja le nom commercial.
+                        On ne le repete donc pas en texte, et on n affiche
+                        jamais le slug technique (`1xbet`, `melbet`) qui
+                        n a aucun sens pour l utilisateur. Le nom reste
+                        accessible aux lecteurs d ecran via aria-label
+                        porte par le libelle, et l image garde son alt. */}
+                    <BrandLogo name={b.name} className="h-7 w-auto max-w-[110px]" />
+                    {!findBrand(b.name)?.src && (
+                      <span className="font-medium text-white min-w-0 truncate">{b.name}</span>
+                    )}
                   </label>
                 ))}
               </div>
@@ -365,16 +372,28 @@ export default function Withdraw() {
               <div className="space-y-4">
                 <div className="space-y-2">
                   <label className="label-text">Montant (XOF)</label>
+                  {/* `type="text"` + `inputMode="numeric"` : le type "number"
+                      acceptait « e », « E », « + » et « - » (notation
+                      scientifique). Le clavier numérique mobile est conserve,
+                      le filtrage est fait par notre code, y compris au
+                      collage. Voir utils/numericInput.js. */}
                   <input
-                    type="number"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
                     className="input-field"
                     placeholder="0"
                     value={form.amount}
-                    onChange={(e) => setForm((prev) => ({ ...prev, amount: e.target.value }))}
+                    onChange={(e) =>
+                      setForm((prev) => ({ ...prev, amount: nettoyerSaisieNumerique(e.target.value) }))
+                    }
+                    onKeyDown={bloquerTouchesNumeriques}
                     required
-                    min="0"
-                    step="0.01"
+                    aria-describedby="montant-aide"
                   />
+                  <p id="montant-aide" className="text-xs text-gray-400">
+                    Chiffres uniquement. Pas de lettre, pas de signe.
+                  </p>
                 </div>
               </div>
             </>
@@ -385,9 +404,33 @@ export default function Withdraw() {
             <>
               <h2 className="text-lg font-bold text-white mb-4">4. Opérateur Mobile Money</h2>
               <div className="space-y-3">
-                {paymentMethods.length === 0 && (
-                  <p className="text-sm text-gray-300 p-3 bg-white/5 rounded-lg">
-                    Aucun opérateur Mobile Money n'est disponible pour ce bookmaker pour le moment. Réessayez plus tard.
+                {/* Memes trois etats que le depot : chargement, erreur, absence
+                    reelle. Un message unique laissait croire a une absence de
+                    configuration alors que la requete etait en cours. */}
+                {methodsLoading && (
+                  <div className="flex items-center gap-3 p-3 text-sm text-gray-300" role="status">
+                    <span className="w-4 h-4 border-2 border-electric-500 border-t-transparent rounded-full animate-spin" aria-hidden="true" />
+                    Chargement des opérateurs…
+                  </div>
+                )}
+
+                {!methodsLoading && configError && (
+                  <div role="alert" className="p-3 bg-danger/20 border border-danger/40 text-danger text-sm rounded-lg flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
+                    <span>{configError}</span>
+                    <button
+                      type="button"
+                      onClick={reload}
+                      className="shrink-0 px-3 py-1.5 rounded-lg border border-danger/50 hover:bg-danger/10 transition-colors text-xs font-medium"
+                    >
+                      Réessayer
+                    </button>
+                  </div>
+                )}
+
+                {!methodsLoading && !configError && paymentMethods.length === 0 && (
+                  <p className="text-sm text-gray-300 p-3 bg-white/5 rounded-lg" role="status">
+                    Aucun opérateur Mobile Money n&apos;est configuré pour ce bookmaker
+                    en retrait. Choisissez un autre bookmaker ou contactez le support.
                   </p>
                 )}
                 {paymentMethods.map((m) => (
@@ -400,9 +443,11 @@ export default function Withdraw() {
                       onChange={(e) => setForm((prev) => ({ ...prev, payment_provider_id: e.target.value }))}
                       className="w-4 h-4 text-electric-500"
                     />
-                    <BrandLogo name={m.provider.name} className="h-7 w-auto max-w-[80px]" />
+                    <BrandLogo name={m.provider.name} className="h-7 w-auto max-w-[110px]" />
                     <div className="min-w-0">
-                      <div className="font-medium text-white">{m.provider.name}</div>
+                      {!findBrand(m.provider.name)?.src && (
+                        <div className="font-medium text-white">{m.provider.name}</div>
+                      )}
                     </div>
                   </label>
                 ))}

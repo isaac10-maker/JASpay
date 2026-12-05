@@ -1,3 +1,4 @@
+import { bloquerTouchesNumeriques, nettoyerSaisieNumerique } from '../utils/numericInput';
 import { useState, useEffect } from 'react';
 import { invokeEdge } from '../lib/edgeFunctions';
 import BackButton from '../components/BackButton';
@@ -221,11 +222,20 @@ export default function AdminConfig() {
               </div>
               <div className="space-y-2">
                 <label className="block text-xs font-medium text-gray-300">Ordre d'affichage</label>
+                {/* Entier strict : meme correctif que les montants, sans
+                    decimales. `e` etait accepte par type="number". */}
                 <input
-                  type="number"
+                  type="text"
+                  inputMode="numeric"
                   className="input-field"
                   value={newBookmaker.display_order}
-                  onChange={(e) => setNewBookmaker({ ...newBookmaker, display_order: parseInt(e.target.value) || 0 })}
+                  onChange={(e) =>
+                    setNewBookmaker({
+                      ...newBookmaker,
+                      display_order: Number(nettoyerSaisieNumerique(e.target.value, { decimales: false })) || 0,
+                    })
+                  }
+                  onKeyDown={(e) => bloquerTouchesNumeriques(e, { decimales: false })}
                 />
               </div>
               <div className="flex items-start gap-3">
