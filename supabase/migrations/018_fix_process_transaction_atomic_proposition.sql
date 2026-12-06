@@ -96,8 +96,23 @@ DECLARE
   v_user_id UUID;
   v_is_admin_or_super BOOLEAN;
 BEGIN
-  -- Identite : un appel direct depuis le client doit presenter le meme
-  -- identifiant que celui inscrit dans le jeton.
+  -- =========================================================================
+  -- IDENTITE : D'OU VIENT `p_agent_id` ?
+  -- =========================================================================
+  --
+  -- Un utilisateur ne doit pas pouvoir se faire passer pour un administrateur
+  -- en modifiant le corps HTTP. Ce point a ete verifie, pas suppose :
+  --
+  --   `jaspay-agent` extrait `userId` du JWT (getUserIdFromToken) et ne lit
+  --   JAMAIS `p_agent_id` dans le corps de la requete. Un test de banc envoie
+  --   `p_agent_id` = identifiant d'administrateur avec un JWT d'agent simple :
+  --   la reponse est 403 NOT_ASSIGNED et la base reste inchangee.
+  --
+  -- La RPC est neanmoins appelee avec la cle service_role, donc exposable
+  -- directement par /rest/v1/rpc/. On ajoute ici une garde de defense en
+  -- profondeur : si un JWT est present, il doit designer le meme utilisateur.
+  -- `auth.uid()` vaut NULL sous service_role, donc cette garde ne gene pas
+  -- l'Edge Function.
   v_auth_uid := auth.uid();
   IF v_auth_uid IS NOT NULL AND v_auth_uid != p_agent_id THEN
     RETURN QUERY SELECT
@@ -167,6 +182,8 @@ BEGIN
   -- On lit donc les roles du DEMANDEUR (`p_agent_id`), que l'Edge a deja
   -- authentifie et transmis. Aucune confiance aveugle : l'Edge verifie le JWT
   -- et l'identite avant d'appeler cette fonction.
+  -- Le role est lu sur `user_roles` a partir de `p_agent_id`, qui provient du
+  -- JWT verifie (voir plus haut). Jamais depuis un champ fourni par le client.
   SELECT EXISTS (
     SELECT 1 FROM public.user_roles ur
     WHERE ur.user_id = p_agent_id

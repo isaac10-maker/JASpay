@@ -21,6 +21,21 @@ import { useTransactionNotifications } from '../hooks/useTransactionNotification
 // produite, et le badge s'affichait sans bordure. La table ci-dessous ecrit
 // chaque classe en toutes lettres.
 
+/**
+ * Motif du dernier rejet, s'il existe.
+ *
+ * `events` est la liste des transitions de CETTE transaction. On ne retient
+ * que celle qui a mene a `rejected`, et on n'affiche rien si la note est vide :
+ * mieux vaut pas de motif qu'un motif invente.
+ */
+function motifDeRejet(tx) {
+  const evenements = Array.isArray(tx.events) ? tx.events : [];
+  const rejet = evenements
+    .filter((e) => e.new_status === 'rejected' && e.notes)
+    .sort((a, b) => new Date(b.changed_at || 0) - new Date(a.changed_at || 0))[0];
+  return rejet ? rejet.notes : null;
+}
+
 export default function Transactions() {
   const { user } = useAuth();
   const [transactions, setTransactions] = useState([]);
@@ -209,6 +224,16 @@ export default function Transactions() {
                       <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${getStatusColor(tx.status)} ${getStatusBorder(tx.status)}`}>
                         {getStatusLabel(tx.status)}
                       </span>
+                      {/* Motif de rejet : affiche UNIQUEMENT sur une demande
+                          refusee, et seulement si le serveur l'a fourni. Le
+                          motif vient de `transaction_events.notes`, ecrit par
+                          la RPC. RLS limite deja la lecture aux evenements des
+                          transactions de l'utilisateur connecte. */}
+                      {tx.status === 'rejected' && motifDeRejet(tx) && (
+                        <p className="mt-1 text-xs text-danger/90 max-w-[16rem]">
+                          Motif : {motifDeRejet(tx)}
+                        </p>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-sm text-gray-300">
                       {new Date(tx.created_at).toLocaleDateString('fr-FR')}

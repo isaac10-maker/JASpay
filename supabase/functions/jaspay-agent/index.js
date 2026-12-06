@@ -97,6 +97,21 @@ async function restPatch(table, filter, payload) {
   return null;
 }
 
+// Etat reel d'une transaction, lu en base. Sert a ne JAMAIS annoncer un statut
+// que la base ne confirme pas.
+async function etatReel(transactionId) {
+  try {
+    const rows = await restGet(
+      'transactions?select=id,status,transaction_reference&id=eq.' +
+        encodeURIComponent(transactionId)
+    );
+    const t = Array.isArray(rows) ? rows[0] : null;
+    return t ? { id: t.id, status: t.status, transaction_reference: t.transaction_reference } : null;
+  } catch {
+    return null;
+  }
+}
+
 // RPC PostgREST.
 async function restRpc(name, args) {
   const res = await fetch(restBase() + 'rpc/' + name, {
@@ -492,26 +507,56 @@ async function handler(req) {
         );
       }
 
-      // Normalisation de la forme de retour : tableau (RETURNS TABLE) ou objet.
+      // -----------------------------------------------------------------------
+      // NORMALISATION DU RESULTAT
+      // -----------------------------------------------------------------------
+      // `RETURNS TABLE` => PostgREST renvoie un TABLEAU de lignes.
       //
-      // S'il y a plusieurs lignes, on retient celle qui porte `success: true` :
-      // c'est celle qui reflete l'ecriture reellement effectuee. Prendre
-      // aveuglement la premiere reviendrait a annoncer un echec alors que la
-      // base a bien change — exactement le defaut qu'on corrige, inverse.
-      const resultat = Array.isArray(data)
-        ? (data.find((r) => r && r.success === true) || data[0])
-        : data;
+      // Un appel CORRECT produit exactement UNE ligne. Plusieurs lignes
+      // signifient que la RPC a emis plusieurs verdicts pour une seule
+      // operation : c'est le defaut de `RETURN QUERY` qui n'interrompt pas
+      // l'execution. Dans ce cas on ne devine PAS lequel croire — on refuse,
+      // et on verifie l'etat reel en base pour savoir si quelque chose a
+      // change. Choisir la ligne « succes » reviendrait a masquer un defaut
+      // d'integrite derriere un message de reussite.
+      const lignes = Array.isArray(data) ? data : data ? [data] : [];
 
-      if (!resultat) {
+      if (lignes.length === 0) {
+        // Aucun verdict recu : on ne SAIT pas ce qui s'est passe. On relit donc
+        // l'etat reel en base, exactement comme pour un resultat ambigu, afin
+        // que l'interface puisse afficher un statut confirme plutot qu'un
+        // « refus » que rien ne justifie.
+        const etat = await etatReel(transactionId);
         return jsonResponse(
           {
-            error: 'Aucune réponse exploitable du serveur. Rien n’a été modifié.',
+            error: 'Aucune réponse exploitable du serveur. Rien n’a été confirmé.',
             code: 'EMPTY_RESULT',
+            transaction: etat,
           },
           502,
           cors
         );
       }
+
+      if (lignes.length > 1) {
+        console.error(
+          '[jaspay-agent] RPC ambigue : ' + lignes.length + ' lignes pour une operation'
+        );
+        // On etablit l'etat REEL avant de repondre : c'est lui qui compte.
+        const etat = await etatReel(transactionId);
+        return jsonResponse(
+          {
+            error:
+              'Le serveur a renvoyé un résultat incohérent. Le statut affiché a été relu depuis la base.',
+            code: 'AMBIGUOUS_RESULT',
+            transaction: etat,
+          },
+          502,
+          cors
+        );
+      }
+
+      const resultat = lignes[0];
 
       if (resultat.success !== true) {
         // Une erreur metier n'est JAMAIS un succes, et une erreur technique
@@ -534,10 +579,15 @@ async function handler(req) {
           IDENTITY_MISMATCH: 403,
         };
         const code = resultat.error_code || null;
+        // On joint l'etat REEL : apres un refus, l'interface doit afficher le
+        // statut de la base, pas celui espere. C'est ce qui supprime
+        // definitivement l'incoherence entre la ligne et le message.
+        const etat = await etatReel(transactionId);
         return jsonResponse(
           {
             error: MESSAGES[code] || resultat.error_message || 'Ce changement de statut a été refusé.',
             code,
+            transaction: etat,
           },
           STATUTS[code] || 400,
           cors
@@ -556,6 +606,8 @@ async function handler(req) {
         200,
         cors
       );
+      // Note : HTTP 200 est renvoye UNIQUEMENT ici, apres confirmation que
+      // `success === true`. Aucune autre branche ne produit de 200.
     }
 
     return jsonResponse({ error: 'Route non trouvée' }, 404, cors);

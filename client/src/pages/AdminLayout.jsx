@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { ADMIN_ICONS, IconFallback } from '../components/icons/AdminIcons';
 import NotificationBell from '../components/NotificationBell';
-import { useTransactionNotifications } from '../hooks/useTransactionNotifications';
+import { useAdminNotifications } from '../hooks/useAdminNotifications';
 import { useAuth } from '../context/AuthContext';
 
 /**
@@ -18,21 +18,18 @@ export default function AdminLayout() {
   const isAdminOrSuper = userRoles.includes('super_admin') || userRoles.includes('admin');
   const estAgentSeul = !isAdminOrSuper && userRoles.includes('agent');
 
-  // Abonnement Realtime installe ICI, une seule fois, pour tout l'espace
-  // administrateur : c'est le point d'entree commun a toutes les pages admin.
-  // L'installer dans chaque page ouvrirait autant d'abonnements qu'il y a de
-  // pages, et multiplerait les doublons d'evenements.
+  // Notifications administratives : table dediee `admin_notifications`, chaque
+  // ligne adressee a UN destinataire. L'abonnement est installe ICI, une seule
+  // fois, pour tout l'espace administrateur — c'est le point d'entree commun.
+  // L'installer dans chaque page ouvrirait autant d'abonnements que de pages.
   //
-  // Le hook est appele AVANT le retour anticipe ci-dessous, mais les regles
-  // des hooks interdisent un appel conditionnel : on le garde donc en tete du
-  // composant, et c'est `portee` qui vaut null quand l'acces n'est pas ouvert.
+  // La lecture initiale est faite par le hook : une notification emise pendant
+  // une absence est retrouvee au retour, elle ne depend pas de Realtime.
   const peutEcouter = isAuthenticated && (isAdminOrSuper || estAgentSeul);
-  const { dernieres, compteur, reinitialiserCompteur } =
-    useTransactionNotifications({
-      portee: peutEcouter ? 'admin' : null,
-      userId: user?.id || null,
-      estAgentSeul,
-    });
+  const { notifications, nonLues, lire, toutLire } = useAdminNotifications({
+    userId: user?.id || null,
+    actif: peutEcouter,
+  });
 
   const sidebarItems = [
     { path: '/admin', label: 'Tableau de bord' },
@@ -101,9 +98,10 @@ export default function AdminLayout() {
               {/* Cloche : compteur des nouvelles demandes + liste courte.
                   Le panneau est alimente par l'abonnement Realtime ci-dessus. */}
               <NotificationBell
-                notifications={dernieres}
-                compteur={compteur}
-                onOuvrir={reinitialiserCompteur}
+                notifications={notifications}
+                compteur={nonLues}
+                onLire={lire}
+                onToutLire={toutLire}
               />
 
               <button

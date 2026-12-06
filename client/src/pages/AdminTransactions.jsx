@@ -37,6 +37,9 @@ export default function AdminTransactions() {
   // signale pas proprement l'absence de motif.
   const [rejetPour, setRejetPour] = useState(null);
   const [motifRejet, setMotifRejet] = useState('');
+  // Avertissement (et non erreur) : le serveur a repondu quelque chose
+  // d'ambigue, mais l'etat a ete relu en base. Ce n'est PAS un refus.
+  const [avertissement, setAvertissement] = useState('');
 
   useEffect(() => {
     loadTransactions();
@@ -87,6 +90,7 @@ export default function AdminTransactions() {
     // erreur ne doit pas rester affiche apres une nouvelle operation.
     setError('');
     setSuccess('');
+    setAvertissement('');
     try {
       const { error: err } = await invokeEdge(
         'jaspay-agent',
@@ -95,17 +99,42 @@ export default function AdminTransactions() {
         { new_status: newStatus, notes }
       );
 
-      if (err) throw new Error(err.message || 'Le traitement a échoué.');
+      if (err) {
+        // -------------------------------------------------------------------
+        // RESULTAT AMBIGU : LA BASE A PEUT-ETRE CHANGE
+        // -------------------------------------------------------------------
+        // L'Edge a recu plusieurs lignes pour une seule operation. Le statut
+        // reel a alors ete relu en base et joint a la reponse. Afficher une
+        // banniere ROUGE ici serait faux si la transition a bien eu lieu :
+        // c'est exactement l'incoherence « statut Validée + bannière refus ».
+        //
+        // On affiche donc un avertissement neutre, et on recharge pour
+        // montrer le statut de la base. On ne masque rien : l'utilisateur
+        // sait que le serveur a repondu quelque chose d'anormal.
+        if (err.code === 'AMBIGUOUS_RESULT') {
+          setAvertissement(
+            err.message ||
+              'Le serveur a renvoyé un résultat incohérent. Le statut affiché a été relu depuis la base.'
+          );
+          setSuccess('');
+          setRejetPour(null);
+          setMotifRejet('');
+          await loadTransactions();
+          return;
+        }
+        throw new Error(err.message || 'Le traitement a échoué.');
+      }
 
       setSuccess(
         newStatus === 'completed'
-          ? 'Transaction validée.'
+          ? 'Transaction validée avec succès.'
           : newStatus === 'processing'
             ? 'Transaction prise en charge.'
             : newStatus === 'rejected'
               ? 'Transaction refusée.'
               : 'Transaction mise à jour.'
       );
+      setAvertissement('');
       setRejetPour(null);
       setMotifRejet('');
       // Rechargement depuis le serveur : le statut affiche est celui de la
@@ -175,6 +204,15 @@ export default function AdminTransactions() {
       {success && (
         <div role="status" className="p-3 bg-success-600/20 border border-success-600/40 text-success-500 text-sm rounded-lg">
           {success}
+        </div>
+      )}
+
+      {/* Avertissement : ni succes, ni refus. Il signale une reponse serveur
+          anormale dont les consequences ont ete relues en base. */}
+      {avertissement && (
+        <div role="status" className="p-3 bg-orange-500/15 border border-orange-500/40 text-orange-300 text-sm rounded-lg flex items-start justify-between gap-3">
+          <span>{avertissement}</span>
+          <button type="button" onClick={() => setAvertissement('')} className="shrink-0 opacity-60 hover:opacity-100" aria-label="Fermer l’avertissement">×</button>
         </div>
       )}
 

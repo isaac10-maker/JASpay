@@ -13,7 +13,13 @@ import { Link } from 'react-router-dom';
  * service worker, un abonnement Push et des cles VAPID. Ce chantier n'est pas
  * fait ici, et l'interface ne le promet pas.
  */
-export default function NotificationBell({ notifications = [], compteur = 0, onOuvrir, onToutEffacer }) {
+export default function NotificationBell({
+  notifications = [],
+  compteur = 0,
+  onOuvrir,
+  onLire,
+  onToutLire,
+}) {
   const [ouvert, setOuvert] = useState(false);
   const [permission, setPermission] = useState(
     typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'indisponible'
@@ -61,14 +67,9 @@ export default function NotificationBell({ notifications = [], compteur = 0, onO
     if (!ouvert && onOuvrir) onOuvrir();
   };
 
-  if (!notifications.length && compteur === 0) {
-    // Rien a signaler : la cloche reste discrete mais accessible.
-    return (
-      <div className="flex items-center gap-2">
-        <span className="text-xs text-white/40">Aucune nouvelle demande</span>
-      </div>
-    );
-  }
+  // La cloche reste toujours visible : une notification non lue doit pouvoir
+  // etre consultee meme si la liste est vide a l'instant present.
+
 
   return (
     <div className="relative" ref={ref}>
@@ -99,10 +100,10 @@ export default function NotificationBell({ notifications = [], compteur = 0, onO
             <p className="text-xs font-semibold text-white">Demandes récentes</p>
             <button
               type="button"
-              onClick={() => { if (onToutEffacer) onToutEffacer(); setOuvert(false); }}
+              onClick={() => { if (onToutLire) onToutLire(); }}
               className="text-[11px] text-white/50 hover:text-white/80"
             >
-              Effacer
+              Tout marquer comme lu
             </button>
           </div>
 
@@ -110,19 +111,27 @@ export default function NotificationBell({ notifications = [], compteur = 0, onO
             {notifications.length === 0 && (
               <li className="px-3 py-4 text-xs text-white/50">Aucune notification.</li>
             )}
-            {notifications.slice(-8).reverse().map((n) => (
-              <li key={n.id} className="border-b border-white/5 last:border-0">
+            {notifications.slice(0, 8).map((n) => (
+              <li key={n.id} className={`border-b border-white/5 last:border-0 ${n.read_at ? 'opacity-60' : ''}`}>
                 <Link
-                  to={n.lien || '/admin/transactions'}
-                  onClick={() => setOuvert(false)}
+                  to="/admin/transactions"
+                  onClick={() => {
+                    setOuvert(false);
+                    // Marquage comme lu : sa propre ligne uniquement.
+                    if (!n.read_at && onLire) onLire(n.id);
+                  }}
                   className="block px-3 py-2.5 hover:bg-white/5 transition-colors"
                 >
                   <p className={`text-xs font-semibold ${
-                    n.ton === 'erreur' ? 'text-danger' : n.ton === 'succes' ? 'text-success-500' : 'text-electric-300'
+                    n.event_type === 'rejected'
+                      ? 'text-danger'
+                      : n.event_type === 'completed'
+                        ? 'text-success-500'
+                        : 'text-electric-300'
                   }`}>
-                    {n.titre}
+                    {n.title}
                   </p>
-                  <p className="text-[11px] text-white/60 mt-0.5">{n.texte}</p>
+                  <p className="text-[11px] text-white/60 mt-0.5">{n.body}</p>
                   <p className="text-[10px] text-electric-400 mt-1">Voir la demande →</p>
                 </Link>
               </li>
