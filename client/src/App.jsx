@@ -1,3 +1,4 @@
+import { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { ProtectedRoute, PublicOnlyRoute } from './components/RouteGuards';
@@ -25,6 +26,19 @@ import AdminSurveillance from './pages/AdminSurveillance';
 import Starfield from './components/Starfield';
 import NotFound from './pages/NotFound';
 import ErrorBoundary from './components/ErrorBoundary';
+
+// Le laboratoire du Stadium Experience est charge A LA DEMANDE.
+//
+// Pourquoi : il embarque deux decors (~480 Ko) et son propre CSS. Importe
+// statiquement, il alourdirait le bundle de TOUS les utilisateurs alors que
+// personne ne visite /stadium-lab en production. Avec `lazy`, Vite en fait un
+// paquet separe, telecharge uniquement si la route est reellement ouverte.
+//
+// Le ternaire sur `import.meta.env.PROD` est resolu a la COMPILATION : la
+// branche de production ne contient aucune reference au laboratoire.
+const StadiumLab = import.meta.env.PROD
+  ? null
+  : lazy(() => import('./features/stadium/StadiumLab'));
 
 export default function App() {
   return (
@@ -75,6 +89,22 @@ export default function App() {
                 <Route path="admin/audit" element={<AdminSurveillance />} />
               </Route>
             </Route>
+
+            {/* Laboratoire du Stadium Experience (prototype de navigation).
+                Monte UNIQUEMENT en developpement et en previsualisation :
+                `import.meta.env.PROD` vaut false dans ces deux cas. En
+                production la route n'existe pas et l'ecran d'accueil reel
+                n'est pas modifie. */}
+            {!import.meta.env.PROD && StadiumLab && (
+              <Route
+                path="/stadium-lab"
+                element={
+                  <Suspense fallback={null}>
+                    <StadiumLab />
+                  </Suspense>
+                }
+              />
+            )}
 
             {/* Adresse inconnue */}
             <Route path="*" element={<NotFound />} />

@@ -1,0 +1,51 @@
+
+--- 1. Structure et accessibilité (1440 px) ---
+  [PASS] 5 destinations rendues comme boutons
+  [PASS] chaque destination a un nom accessible complet
+  [PASS] zones tactiles supérieures à 44 px
+  [PASS] titre accessible présent en <h1>
+  [PASS] le ballon est une image indépendante du décor
+  [PASS] barre de navigation de repli présente (5 liens)
+
+--- 2. Déplacement vers Dépôt : durée et effet caméra ---
+  [PASS] le ballon s'est déplacé (599→209 px)
+  [PASS] durée du trajet + ouverture = 2354 ms (cible 2–2,5 s)
+  [PASS] la caméra a modifié le cadrage du décor (transform non neutre)
+  [PASS] le panneau décrit bien la destination Dépôt
+  [PASS] aucun montant ni solde affiché dans la démonstration
+
+--- 3. Parcours complet des cinq destinations ---
+  [PASS] destination courante mise à jour : Retrait
+  [PASS] destination courante mise à jour : Transactions
+  [PASS] destination courante mise à jour : Mon compte
+  [PASS] destination courante mise à jour : Accueil
+
+--- 4. Clics rapides pendant le déplacement ---
+  [PASS] après trois clics rapides, la destination finale est la dernière demandée
+  [PASS] le ballon reste dans le cadre après les clics rapides
+  [PASS] le ballon a réellement roulé (503 px)
+  [PASS] aucune animation concurrente ne reste active
+  [PASS] aucune erreur console ni exception pendant les tests
+
+--- 5. Navigation clavier ---
+  [PASS] une destination est atteignable au clavier
+  [PASS] le focus clavier est visible (anneau)
+  [PASS] Entrée déclenche bien le déplacement
+
+--- 6. prefers-reduced-motion ---
+  [PASS] mouvement réduit respecté : ouverture quasi immédiate (81 ms)
+  [PASS] la barre de navigation redevient visible en mouvement réduit
+  [PASS] la destination change malgré tout
+
+--- 7. Mobile 375 px ---
+  [PASS] le mobile charge le décor PORTRAIT dédié
+  [PASS] les 5 destinations restent dans le cadre à 375 px
+  [PASS] cibles tactiles >= 44 px sur mobile
+  [PASS] le déplacement fonctionne au doigt
+
+--- 8. Tablette 768 px ---
+  [PASS] les 5 destinations sont visibles à 768 px
+
+==================================================================
+RESULTAT stadium : 31 PASS / 0 FAIL
+==================================================================

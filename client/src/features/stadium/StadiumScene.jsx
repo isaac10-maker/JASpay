@@ -1,0 +1,90 @@
+/**
+ * StadiumScene — le décor et son cadrage.
+ *
+ * ---------------------------------------------------------------------------
+ * COMMENT LA CAMÉRA AGIT SUR LE DÉCOR
+ * ---------------------------------------------------------------------------
+ * Le décor est un calque de profondeur 0 : il ne bouge que très peu. On lui
+ * applique un léger décalage de parallaxe et un zoom, tous deux dérivés de la
+ * caméra — jamais un zoom arbitraire. Les plateformes, plus proches, se
+ * déplacent davantage : c'est ce rapport de vitesses qui se lit comme une
+ * poursuite.
+ *
+ * Le décor est aussi RESPONSIVE : deux fichiers sont livrés (paysage 1672×764
+ * et portrait 550×764 recadré sur le terrain). Le portrait n'est pas une
+ * réduction du paysage : c'est un recadrage distinct, prévu pour le téléphone.
+ *
+ * Chargement : `loading="eager"` + `fetchPriority="high"` pour le décor (c'est
+ * le visuel principal), et `decoding="async"` pour ne pas bloquer le rendu.
+ * La version qui n'est pas affichée n'est jamais téléchargée (balise <picture>
+ * + media queries).
+ */
+
+import { memo, useState } from 'react';
+import decorPaysage from '../../assets/images/stadium/stadium-decor.webp';
+import decorPortrait from '../../assets/images/stadium/stadium-decor-portrait.webp';
+import { decalageParallaxe } from './useStadiumCamera';
+
+function StadiumScene({ camera, simplifie = false, children }) {
+  const { dx, dy } = decalageParallaxe(camera, 1);
+  // Le ballon n'apparaît qu'une fois le décor posé : sinon il flotte sur du
+  // noir pendant le chargement de l'image.
+  const [decorCharge, setDecorCharge] = useState(false);
+
+  // Le décor est le calque le plus lointain : il suit la caméra à 18 %.
+  // Ce décalage reste actif même en mode simplifié : c'est un simple
+  // `transform`, pris en charge par le compositeur, donc peu coûteux — et sans
+  // lui, la caméra ne se lit plus du tout.
+  const styleDecor = {
+    transform: `translate3d(${dx * 0.18}%, ${dy * 0.18}%, 0) scale(${1 + (camera.zoom - 1) * 0.22})`,
+  };
+
+  return (
+    <div className="sd-scene" data-simplifie={simplifie || undefined}>
+      {/* Fond cinéma : la MÊME image, agrandie et floutée, comble les bandes
+          laissées par le cadrage. Ce n'est ni du noir, ni une autre image : le
+          décor reste visible jusqu'aux bords, la composition garde son
+          intégralité (aucune plateforme rognée).
+          Il est TOUJOURS rendu : sans lui, les bandes laissées par le cadrage
+          seraient noires. En mode simplifié il perd seulement son flou, qui
+          est l'effet le plus coûteux — le simple assombrissement suffit. */}
+      <img
+        className="sd-decor-fond"
+        data-simplifie={simplifie || undefined}
+        src={decorPaysage}
+        alt=""
+        aria-hidden="true"
+        draggable="false"
+      />
+      <picture>
+        {/* Le décor change de FICHIER selon le cadrage : en portrait c'est un
+            recadrage dédié (550×764), pas le paysage réduit. Le choix suit
+            exactement le point de rupture du CSS (767 px). */}
+        <source media="(max-width: 1023px) and (orientation: portrait)" srcSet={decorPortrait} />
+        <img
+          className="sd-decor"
+          src={decorPaysage}
+          alt=""
+          aria-hidden="true"
+          style={styleDecor}
+          onLoad={() => setDecorCharge(true)}
+          loading="eager"
+          fetchpriority="high"
+          decoding="async"
+          draggable="false"
+        />
+      </picture>
+
+      {/* Voile : garantit le contraste des textes qui passent par-dessus,
+          quelle que soit la zone du décor. Très léger en haut, plus dense
+          vers le bas où se trouve la navigation. */}
+      <div className="sd-voile" aria-hidden="true" />
+
+      <div className="sd-contenu" data-pret={decorCharge || simplifie ? 'true' : undefined}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export default memo(StadiumScene);

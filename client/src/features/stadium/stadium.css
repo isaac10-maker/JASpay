@@ -1,0 +1,878 @@
+/* ============================================================================
+   JASpay — Stadium Experience (prototype, /stadium-lab)
+   ----------------------------------------------------------------------------
+   Toutes les classes sont préfixées `sd-` (stadium) et confinées sous
+   `.sd-racine` : ce prototype ne peut pas modifier le reste de l'application.
+
+   PERFORMANCES
+   ------------
+   - On n'anime que `transform` et `opacity` : ces deux propriétés sont prises
+     en charge par le compositeur graphique, sans recalcul de mise en page.
+   - Aucune boucle d'animation continue : les valeurs sont pilotées par le
+     hook, image par image, uniquement pendant un déplacement.
+   - `will-change` n'est posé que sur les éléments qui bougent réellement.
+   ========================================================================== */
+
+/* Repère de calibration : une bande verticale à 50 % de la largeur.
+   Affichée uniquement avec ?calibrage=1 dans l'URL. Elle sert à vérifier que
+   les positions mesurées sur le PNG correspondent bien au rendu ; elle n'a
+   aucun rôle en usage normal. */
+.sd-racine[data-calibrage] .sd-scene::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  background: rgba(255, 0, 128, 0.85);
+  z-index: 20;
+  pointer-events: none;
+}
+
+.sd-racine {
+  --sd-vert: #a3e635;       /* vert du logo JASpay */
+  --sd-vert-fonce: #65a30d;
+  --sd-cyan: #22d3ee;
+  --sd-nuit: #050b18;
+  position: relative;
+  width: 100%;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: var(--sd-nuit);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+/* --- 1. La scène et son décor ------------------------------------------- */
+
+.sd-scene {
+  position: relative;
+  width: 100%;
+  /* Largeur = hauteur × (1672/764) : le cadrage du décor est conservé, mais la
+     scène occupe toute la hauteur disponible au lieu de laisser une bande
+     noire sous le terrain. */
+  /* Le décor garde ses proportions exactes : les positions en % restent donc
+     vraies quelle que soit la taille de l'écran. */
+  aspect-ratio: 1672 / 764;
+  /* La scène est centrée verticalement ; `max-height` l'empêche de passer
+     sous la barre de navigation. */
+  max-height: calc(100svh - 76px);
+  min-height: 0;
+  width: 100%;
+  margin: 0 auto;
+  z-index: 1;
+  overflow: hidden;
+  /* Fond de secours si le décor met du temps à charger. */
+  background: #040a16;
+}
+
+/* Fond cinéma : même image, très agrandie et floutée, derrière la scène.
+   Il comble les bandes du cadrage sans rien inventer. */
+/* Version sans flou : même image, simplement assombrie et agrandie.
+   Utilisée en mode simplifié. */
+.sd-decor-fond[data-simplifie] {
+  filter: brightness(0.32) saturate(0.7);
+  transform: scale(1.12);
+}
+
+.sd-decor-fond {
+  /* Absolu DANS la scène : le fond cinéma ne doit jamais déborder sur la page.
+     (Une version `fixed` recouvrait tout le viewport, feuille de contenu et
+     barre de navigation comprises.) Les bandes du cadrage sont comblées à
+     l'intérieur de la scène. */
+  position: absolute;
+  inset: -4%;
+  width: 108%;
+  height: 108%;
+  object-fit: cover;
+  filter: blur(26px) saturate(0.85) brightness(0.42);
+  transform: scale(1.04);
+  pointer-events: none;
+  user-select: none;
+  z-index: 0;
+}
+
+.sd-decor {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* `contain` : la composition du décor est montrée ENTIÈRE. Avec `cover`,
+     les plateformes des bords étaient rognées et deux destinations
+     devenaient invisibles sur un écran 16:9. */
+  object-fit: contain;
+  object-position: center center;
+  z-index: 1;
+  /* Le décor est le calque lointain : il se déplace lentement. */
+  transform-origin: 50% 55%;
+  will-change: transform;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* Voile de contraste : très léger en haut (le ciel est déjà sombre), un peu
+   plus dense en bas (les libellés y sont plus petits sur mobile). */
+.sd-voile {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 80% at 50% 8%, rgba(3, 8, 20, 0.55) 0%, rgba(3, 8, 20, 0) 62%),
+    linear-gradient(to bottom, rgba(4, 10, 22, 0.28) 0%, rgba(4, 10, 22, 0) 28%,
+                    rgba(4, 10, 22, 0.1) 72%, rgba(4, 10, 22, 0.5) 100%);
+}
+
+/* --- 2. Couche de déplacement (plateformes + ballon) -------------------- */
+
+/* Conteneur des éléments posés sur le terrain : il apparaît avec le décor. */
+.sd-contenu {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 220ms ease-out;
+}
+
+.sd-contenu[data-pret] {
+  opacity: 1;
+}
+
+/* Repère de calibration (voir .sd-racine[data-calibrage]) : un axe horizontal
+   à 50 % de la hauteur, pour vérifier les Y mesurés. */
+.sd-racine[data-calibrage] .sd-scene::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 2px;
+  background: rgba(0, 255, 255, 0.85);
+  z-index: 20;
+  pointer-events: none;
+}
+
+.sd-transition {
+  position: absolute;
+  inset: 0;
+  /* Les plateformes sont devant le décor, derrière les panneaux d'interface. */
+  z-index: 2;
+}
+
+/* --- 3. Une destination ------------------------------------------------- */
+
+.sd-dest {
+  position: absolute;
+  /* Le point (x, y) mesuré est le PIED de la plateforme : on remonte le
+     bouton pour que sa base coïncide avec ce point. */
+  transform: translate(-50%, -100%) scale(var(--sd-scale, 1));
+  transform-origin: 50% 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  /* Surface tactile : 44 px MINIMUM APRÈS mise à l'échelle de la perspective.
+     Une plateforme lointaine est affichée à 0,78 : sans cette compensation,
+     sa zone tombait à 40 px de haut. Le minimum est donc divisé par l'échelle
+     pour que la taille finale ne descende jamais sous 44 px. */
+  min-width: calc(96px / var(--sd-scale, 1));
+  min-height: calc(44px / var(--sd-scale, 1));
+  color: #f8fafc;
+  font: inherit;
+  will-change: transform;
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sd-dest:disabled {
+  cursor: default;
+}
+
+/* La face de la plateforme : c'est elle qu'on voit et qu'on touche. */
+.sd-dest-face {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 14px 10px;
+  border-radius: 10px 10px 14px 14px;
+  background: linear-gradient(180deg, rgba(6, 22, 34, 0.12) 0%, rgba(4, 14, 24, 0.55) 100%);
+  /* Le texte est posé sur une image sombre mais très contrastée : un halo
+     léger suffit à garantir la lisibilité partout. */
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 12px rgba(0, 0, 0, 0.55);
+  transition: background 220ms ease, box-shadow 220ms ease;
+}
+
+.sd-dest-icon {
+  display: block;
+  color: #eafaf0;
+  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.8));
+}
+
+.sd-icon {
+  width: 26px;
+  height: 26px;
+  display: block;
+}
+
+.sd-dest-label {
+  font-size: clamp(0.72rem, 1.15vw, 0.95rem);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+/* Halo au sol : il fait partie du langage visuel des plateformes du décor. */
+.sd-dest-halo {
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 130%;
+  height: 22px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(163, 230, 53, 0.55) 0%, rgba(163, 230, 53, 0) 70%);
+  opacity: 0.35;
+  transition: opacity 260ms ease, transform 260ms ease;
+  pointer-events: none;
+}
+
+/* Survol : la plateforme s'avance très légèrement vers le spectateur. */
+@media (hover: hover) {
+  .sd-dest:hover:not(:disabled) {
+    transform: translate(-50%, -100%) scale(calc(var(--sd-scale, 1) * 1.06));
+  }
+  .sd-dest:hover:not(:disabled) .sd-dest-halo {
+    opacity: 0.85;
+    transform: translateX(-50%) scale(1.06);
+  }
+  .sd-dest:hover:not(:disabled) .sd-dest-face {
+    background: linear-gradient(180deg, rgba(10, 32, 46, 0.2) 0%, rgba(6, 18, 30, 0.7) 100%);
+  }
+}
+
+/* Focus clavier : anneau net, jamais supprimé. */
+.sd-dest:focus-visible {
+  outline: 3px solid var(--sd-cyan);
+  outline-offset: 4px;
+  border-radius: 12px;
+}
+
+/* Destination vers laquelle on se déplace. */
+.sd-dest[data-actif] .sd-dest-halo {
+  opacity: 1;
+  transform: translateX(-50%) scale(1.12);
+  background: radial-gradient(ellipse at center, rgba(34, 211, 238, 0.7) 0%, rgba(34, 211, 238, 0) 72%);
+}
+
+/* Destination courante : mise en avant permanente mais sobre. */
+.sd-dest[data-selectionne] .sd-dest-face {
+  background: linear-gradient(180deg, rgba(14, 44, 60, 0.3) 0%, rgba(6, 20, 32, 0.75) 100%);
+  box-shadow: inset 0 0 0 1px rgba(163, 230, 53, 0.5);
+}
+.sd-dest[data-selectionne] .sd-dest-label {
+  text-decoration: underline;
+  text-decoration-color: var(--sd-vert);
+  text-underline-offset: 4px;
+}
+.sd-dest[data-selectionne] .sd-dest-halo {
+  opacity: 0.9;
+}
+
+/* Les plateformes lointaines reçoivent un léger voile atmosphérique : c'est
+   ce qui les fait « reculer » sans les rendre illisibles. */
+.sd-dest[data-profond] .sd-dest-face {
+  background: linear-gradient(180deg, rgba(4, 16, 26, 0.18) 0%, rgba(4, 14, 24, 0.45) 100%);
+}
+
+/* --- 4. Le ballon ------------------------------------------------------- */
+
+.sd-ball {
+  position: absolute;
+  /* Le point (x, y) est le point de CONTACT du ballon avec le sol. */
+  width: 14%;
+  max-width: 200px;
+  transform: translate(-50%, -96%) scale(var(--sd-ball-scale, 1));
+  transform-origin: 50% 96%;
+  will-change: transform, left, top;
+  z-index: 1;            /* sous les libellés : il ne les masque jamais */
+  pointer-events: none;
+}
+
+.sd-ball-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  transform: rotate(var(--sd-ball-rotation, 0deg));
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.45));
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* Ombre séparée : elle reste plaquée sur l'herbe et ne tourne pas avec le
+   ballon. Sans elle, le ballon semble flotter. */
+.sd-ball-shadow {
+  position: absolute;
+  left: 50%;
+  bottom: 1%;
+  width: 70%;
+  height: 14%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0) 72%);
+  filter: blur(2px);
+}
+
+/* --- 5. Panneaux d'interface ------------------------------------------- */
+
+/* L'image porte déjà « Bienvenue sur JASpay » et son sous-titre : on n'ajoute
+   AUCUN texte par-dessus, la consigne étant qu'un texte de l'image ne soit
+   jamais dupliqué à l'écran. Le titre accessible reste le <h1> masqué. */
+.sd-titre {
+  display: none;
+}
+
+/* Titre accessible : présent pour les lecteurs d'écran, invisible à l'œil
+   (le décor porte déjà le titre visuel). Jamais `display:none`, qui le
+   retirerait aussi de l'arbre d'accessibilité. */
+.sd-titre-lecteur {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.sd-accroche {
+  margin: 0;
+  font-size: clamp(0.72rem, 1.15vw, 0.92rem);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: rgba(238, 248, 255, 0.94);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.95), 0 0 18px rgba(0, 0, 0, 0.7);
+}
+
+/* Étiquette de destination courante, en bas à gauche. */
+.sd-etat {
+  position: absolute;
+  left: clamp(12px, 2vw, 22px);
+  bottom: clamp(12px, 2vw, 22px);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  border-radius: 999px;
+  background: rgba(5, 14, 26, 0.72);
+  border: 1px solid rgba(163, 230, 53, 0.35);
+  color: #eafaf0;
+  font-size: clamp(0.68rem, 1.1vw, 0.82rem);
+  backdrop-filter: blur(6px);
+}
+
+.sd-etat-point {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--sd-vert);
+  box-shadow: 0 0 10px var(--sd-vert);
+}
+
+/* Bandeau de démonstration : rappelle que rien n'est réel ici. */
+.sd-demo {
+  /* Les contrôles sont regroupés en bas à droite, en colonne : en haut ils
+     recouvraient le logo, et sur une ligne ils masquaient le panneau
+     « Besoin d'aide ? » du décor. Une scène ne doit pas cacher son sujet. */
+  position: absolute;
+  /* Centrés en bas : à droite, ils recouvraient le panneau « Besoin d'aide ? »
+     gravé dans le décor ; à gauche, la vignette « Sécurisé & Fiable ». */
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  bottom: clamp(8px, 1.2vh, 14px);
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  max-width: min(70%, 320px);
+}
+
+.sd-demo .sd-badge {
+  order: -1;
+}
+
+.sd-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgba(120, 20, 20, 0.55);
+  border: 1px solid rgba(248, 113, 113, 0.55);
+  color: #fecaca;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  backdrop-filter: blur(6px);
+}
+
+.sd-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgba(5, 14, 26, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: rgba(232, 244, 255, 0.9);
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.sd-option input {
+  accent-color: var(--sd-vert);
+}
+
+/* --- 6. Barre de navigation de repli ---------------------------------- */
+
+.sd-nav {
+  position: relative;
+  z-index: 8;
+  padding: 10px clamp(10px, 2vw, 20px) 16px;
+  background: linear-gradient(to bottom, rgba(5, 12, 24, 0) 0%, rgba(5, 12, 24, 0.92) 40%);
+}
+
+/* Mobile : la barre flotte sur le bas de la scène au lieu de la réduire. */
+/* Portraits : le point de rupture est le MÊME que celui de useStadiumCamera
+   (`usePortrait`), sinon la géométrie et le style divergent. */
+@media (max-width: 1023px) and (orientation: portrait) {
+  /* Sur mobile, la barre est de nouveau DANS LE FLUX : posée en
+     surimpression, elle finissait par recouvrir les contrôles. La scène prend
+     la place restante (voir .sd-racine en colonne). */
+  .sd-nav {
+    position: relative;
+    padding: 6px 5px 8px;
+    background: #060f1c;
+  }
+
+  /* Deux lignes de trois puis deux : à 375 px, cinq colonnes ne laissent que
+     71 px par libellé, ce qui coupait « Transactions » en « Tran-sac-tions ».
+     Un libellé coupé n'est pas un libellé lisible. */
+  .sd-nav ul {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .sd-nav ul li {
+    flex: 1 1 30%;
+    min-width: 0;
+  }
+
+  .sd-nav-lien {
+    width: 100%;
+    padding: 7px 6px;
+    font-size: 0.72rem;
+    min-height: 44px;
+    white-space: nowrap;
+  }
+
+  /* L'étiquette d'état fait doublon avec la destination courante affichée
+     dans la barre (aria-current) : elle est masquée sur petit écran pour
+     laisser le terrain respirer. */
+  .sd-etat {
+    display: none;
+  }
+
+  /* Barre de contrôles en HAUT du cadre : en bas, elle se glissait sous la
+     feuille de contenu et n'était plus cliquable. En haut, elle occupe la
+     bande de ciel laissée libre par le cadrage portrait. */
+  .sd-demo {
+    top: 6px;
+    bottom: auto;
+    left: 8px;
+    right: 8px;
+    max-width: none;
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px;
+  }
+
+  /* Les bandes laissées par le cadrage reprennent le ciel nocturne : une bande
+     noire franche au-dessus de la barre de navigation donnait l'impression
+     que la page était coupée. */
+  .sd-racine {
+    /* Le dégradé part du bas du cadre de la scène : il prolonge la pelouse
+       assombrie, sans couture visible au bord de l'image. */
+    background:
+      radial-gradient(140% 90% at 50% 62%, rgba(10, 27, 51, 0.9) 0%, rgba(5, 14, 28, 0.6) 45%, #03080f 100%);
+    /* La scène REMPLIT la hauteur : sinon elle était collée en haut et une
+       grande bande vide occupait le bas de l'écran. */
+    justify-content: flex-start;
+  }
+}
+
+.sd-nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sd-nav-lien {
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(8, 20, 34, 0.7);
+  color: rgba(236, 248, 255, 0.92);
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: border-color 180ms ease, background 180ms ease;
+}
+
+.sd-nav-lien:hover {
+  border-color: rgba(163, 230, 53, 0.55);
+  background: rgba(16, 34, 52, 0.85);
+}
+
+.sd-nav-lien:focus-visible {
+  outline: 3px solid var(--sd-cyan);
+  outline-offset: 3px;
+}
+
+.sd-nav-lien[aria-current='page'] {
+  border-color: var(--sd-vert);
+  color: #f0ffe0;
+  background: rgba(30, 50, 20, 0.7);
+}
+
+/* Quand la scène fonctionne, la barre reste DANS LE DOM et atteignable au
+   clavier, mais discrète : les plateformes suffisent. */
+.sd-nav--discret {
+  padding: 4px 10px 10px;
+  opacity: 0.5;
+}
+.sd-nav--discret .sd-nav-lien {
+  font-size: 0.68rem;
+  padding: 6px 12px;
+  min-height: 36px;
+}
+.sd-nav--discret:focus-within {
+  opacity: 1;
+}
+
+/* --- 7. Panneau de démonstration du contenu ---------------------------- */
+
+.sd-panneau {
+  /* Sur mobile, le panneau est une feuille posée PAR-DESSUS la scène : sinon
+     il lui volait sa hauteur et le ballon atterrissait à côté de sa
+     plateforme. */
+  position: relative;
+  z-index: 9;
+  margin: 0 auto;
+  width: min(94%, 760px);
+  padding: 18px clamp(14px, 3vw, 26px) 22px;
+  border-radius: 16px;
+  background: rgba(6, 16, 30, 0.9);
+  border: 1px solid rgba(120, 190, 255, 0.22);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  color: #e8f4ff;
+  animation: sd-panneau-entree 260ms ease-out;
+}
+
+@keyframes sd-panneau-entree {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.sd-panneau h2 {
+  margin: 0 0 4px;
+  font-size: clamp(1rem, 2vw, 1.25rem);
+}
+
+.sd-panneau p {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.55;
+  color: rgba(220, 236, 250, 0.85);
+}
+
+.sd-panneau-note {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--sd-vert);
+  border-radius: 6px;
+  background: rgba(163, 230, 53, 0.08);
+  font-size: 0.8rem;
+  color: rgba(226, 244, 255, 0.9);
+}
+
+.sd-panneau-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.sd-bouton {
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: 10px;
+  border: 1px solid rgba(163, 230, 53, 0.45);
+  background: rgba(163, 230, 53, 0.14);
+  color: #f0ffe0;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+.sd-bouton:hover { background: rgba(163, 230, 53, 0.22); }
+.sd-bouton:focus-visible { outline: 3px solid var(--sd-cyan); outline-offset: 3px; }
+
+.sd-bouton--discret {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e8f4ff;
+}
+
+/* --- 8. Mobile : composition dédiée, pas une réduction ----------------- */
+
+/* Portraits : le point de rupture est le MÊME que celui de useStadiumCamera
+   (`usePortrait`), sinon la géométrie et le style divergent. */
+@media (max-width: 1023px) and (orientation: portrait) {
+  .sd-scene {
+    /* Composition portrait dédiée : le terrain occupe toute la hauteur
+       laissée par la barre de navigation. */
+    aspect-ratio: auto;
+    flex: 1 1 auto;
+    max-height: none;
+    height: auto;
+    min-height: 0;
+    width: 100%;
+  }
+
+  /* `contain` : le recadrage portrait 550×764 est montré EN ENTIER. Avec
+     `cover`, le logo du décor était coupé sur les côtés à 375 px. Les bandes
+     éventuelles sont comblées par le fond cinéma, jamais par du noir. */
+  .sd-decor {
+    object-fit: contain;
+    object-position: center center;
+  }
+
+  /* En portrait, le fond flouté affichait des lettres géantes très visibles
+     dans les bandes. On le remplace par le dégradé de nuit du stade : sobre,
+     et sans coût de calcul. */
+  .sd-decor-fond {
+    display: none;
+  }
+
+  .sd-scene {
+    background:
+      radial-gradient(140% 90% at 50% 62%, rgba(10, 27, 51, 0.9) 0%, rgba(5, 14, 28, 0.6) 45%, #03080f 100%);
+  }
+
+  /* À 768 px de large, une barre de contrôles en haut traversait le bloc
+     titre du décor. En colonne dans l'angle gauche, elle ne gêne plus. */
+  @media (min-width: 768px) {
+    .sd-demo {
+      left: 10px;
+      right: auto;
+      flex-direction: column;
+      align-items: flex-start;
+      max-width: 240px;
+    }
+  }
+
+  .sd-demo {
+    flex-direction: row;
+    align-items: center;
+    transform: none;
+    max-width: none;
+  }
+
+  .sd-demo .sd-badge {
+    order: 0;
+  }
+
+  /* Feuille de contenu : ancrée au-dessus de la barre, défilable, elle ne
+     modifie pas la géométrie de la scène. */
+  .sd-panneau {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: 116px;
+    width: auto;
+    max-height: 30svh;
+    overflow-y: auto;
+    padding: 14px 14px 16px;
+    box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.6);
+  }
+
+  .sd-panneau h2 { font-size: 0.92rem; margin-bottom: 2px; }
+  .sd-panneau p { font-size: 0.76rem; line-height: 1.4; }
+  .sd-panneau-note { margin-top: 8px; padding: 7px 9px; font-size: 0.7rem; }
+  .sd-panneau-actions { margin-top: 9px; gap: 7px; }
+  .sd-panneau-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .sd-bouton {
+    flex: 1 1 auto;
+    padding: 8px 10px;
+    font-size: 0.74rem;
+    min-height: 40px;
+  }
+
+  .sd-badge {
+    font-size: 0.58rem;
+    padding: 5px 8px;
+  }
+
+  .sd-option {
+    font-size: 0.62rem;
+    padding: 5px 8px;
+  }
+
+  .sd-decor {
+    object-position: center 46%;
+  }
+
+  .sd-ball {
+    width: 22%;
+    max-width: 120px;
+  }
+
+  .sd-icon { width: 22px; height: 22px; }
+
+  .sd-dest {
+    min-width: calc(84px / var(--sd-scale, 1));
+    min-height: calc(44px / var(--sd-scale, 1));
+  }
+
+  .sd-dest-face {
+    padding: 5px 10px 8px;
+  }
+
+  .sd-dest-label {
+    font-size: 0.78rem;
+  }
+
+  .sd-titre {
+    top: 10px;
+  }
+
+  .sd-etat {
+    left: 10px;
+    bottom: 10px;
+    padding: 7px 11px;
+  }
+
+  .sd-demo {
+    /* `top` est volontairement absent : combiné au `bottom`, il étirait la
+       barre de contrôles sur toute la hauteur de l'écran. */
+    right: 8px;
+  }
+
+  .sd-badge {
+    font-size: 0.62rem;
+    padding: 6px 9px;
+    align-self: flex-start;
+  }
+
+  .sd-nav {
+    padding: 8px 8px 14px;
+  }
+
+  .sd-nav-lien {
+    padding: 9px 13px;
+    font-size: 0.78rem;
+  }
+}
+
+/* Tablette : la scène garde le paysage mais les plateformes s'écartent. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .sd-dest-label { font-size: 0.82rem; }
+  .sd-icon { width: 24px; height: 24px; }
+
+  /* Tablette en portrait : on utilise la MÊME géométrie que le mobile
+     (cadrage portrait 550×764, quatre cinquièmes de la hauteur). Avec le
+     cadrage paysage, la scène ne faisait que ~350 px de haut à 768 px de
+     large : le ballon y occupait 30 % de la hauteur et recouvrait les
+     libellés (mesuré). */
+  .sd-scene {
+    aspect-ratio: 550 / 764;
+    max-height: calc(100svh - 96px);
+    flex: 0 1 auto;
+    width: 100%;
+  }
+
+  .sd-decor-fond {
+    display: none;
+  }
+
+  .sd-scene {
+    background:
+      radial-gradient(140% 90% at 50% 62%, rgba(10, 27, 51, 0.9) 0%, rgba(5, 14, 28, 0.6) 45%, #03080f 100%);
+  }
+
+  /* À 768 px de large, une barre de contrôles en haut traversait le bloc
+     titre du décor. En colonne dans l'angle gauche, elle ne gêne plus. */
+  @media (min-width: 768px) {
+    .sd-demo {
+      left: 10px;
+      right: auto;
+      flex-direction: column;
+      align-items: flex-start;
+      max-width: 240px;
+    }
+  }
+}
+
+/* --- 9. Mouvement réduit ----------------------------------------------
+   Rien n'est supprimé : la navigation reste complète. On retire seulement
+   les mouvements. Le ballon est placé directement à sa destination. */
+
+@media (prefers-reduced-motion: reduce) {
+  .sd-racine *,
+  .sd-racine *::before,
+  .sd-racine *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+.sd-racine[data-mouvement-reduit] .sd-dest,
+.sd-racine[data-mouvement-reduit] .sd-dest:hover:not(:disabled) {
+  transition: none;
+}
+
+/* Mode simplifié (appareil peu puissant ou choix explicite) : on retire les
+   effets coûteux, on garde la scène et toute la navigation. */
+.sd-racine[data-simplifie] .sd-decor {
+  transform: none;
+  will-change: auto;
+}
+
+.sd-racine[data-simplifie] .sd-voile {
+  background: rgba(4, 10, 22, 0.35);
+}
+
+/* --- 10. Impression / absence d'image --------------------------------- */
+@media print {
+  .sd-racine { background: #fff; color: #000; }
+}
