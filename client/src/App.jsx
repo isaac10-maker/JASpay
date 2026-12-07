@@ -36,9 +36,13 @@ import ErrorBoundary from './components/ErrorBoundary';
 //
 // Le ternaire sur `import.meta.env.PROD` est resolu a la COMPILATION : la
 // branche de production ne contient aucune reference au laboratoire.
-const StadiumLab = import.meta.env.PROD
-  ? null
-  : lazy(() => import('./features/stadium/StadiumLab'));
+//
+// Condition : `import.meta.env.DEV` et RIEN d'autre. `!PROD` etait trop large
+// (vrai aussi pour un build de previsualisation) ; `DEV` n'est vrai que pour le
+// serveur de developpement, donc la route disparait des le build de production.
+const StadiumLab = import.meta.env.DEV
+  ? lazy(() => import('./features/stadium/StadiumLab'))
+  : null;
 
 export default function App() {
   return (
@@ -52,6 +56,34 @@ export default function App() {
               sous la barre. Elle est retirée : chaque section gère désormais sa propre
               barre (Navbar dans les pages publiques, barre admin dans AdminLayout). */}
             <Routes>
+            {/* ── Laboratoire du Stadium Experience ────────────────────────
+                DECLARE EN PREMIER, ET HORS DE TOUTE GARDE.
+
+                C'est volontaire et c'est la garantie qui compte : la route ne
+                doit dependre ni de <ProtectedRoute>, ni de <PublicOnlyRoute>,
+                ni d'un futur garde ajoute autour des autres routes. Placee ici,
+                en tete du routeur et sans element parent, aucun composant
+                d'authentification ne peut capturer /stadium-lab et renvoyer
+                vers /login (ni vers la connexion Google).
+
+                Aucune authentification n'est desactivee pour autant : les
+                routes utilisateur et administrateur gardent exactement leurs
+                protections, et Supabase Auth n'est pas touche.
+
+                En production, `import.meta.env.DEV` vaut false : la route
+                n'existe pas, le composant n'est pas importe, et /stadium-lab
+                tombe sur la page 404 comme n'importe quelle adresse inconnue. */}
+            {import.meta.env.DEV && StadiumLab && (
+              <Route
+                path="/stadium-lab"
+                element={
+                  <Suspense fallback={null}>
+                    <StadiumLab />
+                  </Suspense>
+                }
+              />
+            )}
+
             {/* Visiteurs uniquement : un utilisateur connecté est renvoyé à l'accueil */}
             <Route element={<PublicOnlyRoute />}>
               <Route path="/login" element={<Login />} />
@@ -89,22 +121,6 @@ export default function App() {
                 <Route path="admin/audit" element={<AdminSurveillance />} />
               </Route>
             </Route>
-
-            {/* Laboratoire du Stadium Experience (prototype de navigation).
-                Monte UNIQUEMENT en developpement et en previsualisation :
-                `import.meta.env.PROD` vaut false dans ces deux cas. En
-                production la route n'existe pas et l'ecran d'accueil reel
-                n'est pas modifie. */}
-            {!import.meta.env.PROD && StadiumLab && (
-              <Route
-                path="/stadium-lab"
-                element={
-                  <Suspense fallback={null}>
-                    <StadiumLab />
-                  </Suspense>
-                }
-              />
-            )}
 
             {/* Adresse inconnue */}
             <Route path="*" element={<NotFound />} />

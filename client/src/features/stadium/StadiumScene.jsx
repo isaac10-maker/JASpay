@@ -25,6 +25,29 @@ import decorPaysage from '../../assets/images/stadium/stadium-decor.webp';
 import decorPortrait from '../../assets/images/stadium/stadium-decor-portrait.webp';
 import { decalageParallaxe } from './useStadiumCamera';
 
+/**
+ * Échelle du décor, calculée pour qu'il ne découvre JAMAIS de vide.
+ *
+ * La caméra décale le décor en sens inverse de la parallaxe ; sans marge, ce
+ * décalage fait apparaître une bande noire sur un bord (mesuré à 1440 px :
+ * 66 px de vide à droite en arrivant sur « Dépôt », 43 px à gauche en arrivant
+ * sur « Mon compte », alors qu'à l'arrêt sur « Accueil » le décor est à
+ * l'échelle 1 et ne peut pas se permettre le moindre décalage).
+ *
+ * La marge nécessaire dépend de la position visée : elle est donc calculée à
+ * partir du décalage réel, et non fixée en dur. Le décor sans marge au repos
+ * n'est jamais agrandi pour rien.
+ */
+function echelleDecor(camera, { dx = 0, dy = 0 } = {}) {
+  const facteur = 0.18;
+  const margeH = Math.abs(dx * facteur) / 100;
+  const margeV = Math.abs(dy * facteur) / 100;
+  const parZoom = 1 + (camera.zoom - 1) * 0.22;
+  // 1 / (1 - 2·marge) : la marge doit rester dans le cadre des deux côtés.
+  const parDecalage = Math.max(1 / Math.max(1 - 2 * margeH, 0.5), 1 / Math.max(1 - 2 * margeV, 0.5));
+  return Math.max(parZoom, parDecalage);
+}
+
 function StadiumScene({ camera, simplifie = false, children }) {
   const { dx, dy } = decalageParallaxe(camera, 1);
   // Le ballon n'apparaît qu'une fois le décor posé : sinon il flotte sur du
@@ -36,7 +59,7 @@ function StadiumScene({ camera, simplifie = false, children }) {
   // `transform`, pris en charge par le compositeur, donc peu coûteux — et sans
   // lui, la caméra ne se lit plus du tout.
   const styleDecor = {
-    transform: `translate3d(${dx * 0.18}%, ${dy * 0.18}%, 0) scale(${1 + (camera.zoom - 1) * 0.22})`,
+    transform: `translate3d(${dx * 0.18}%, ${dy * 0.18}%, 0) scale(${echelleDecor(camera, { dx, dy })})`,
   };
 
   return (
