@@ -1087,10 +1087,14 @@ CREATE POLICY "Utilisateur supprime ses propres numéros enregistrés" ON public
 -- les lignes — mais c'est un privilege plus large que necessaire. Il est
 -- reproduit ici pour que la restauration soit fidele, PAS comme un modele.
 GRANT ALL ON ALL TABLES IN SCHEMA public TO anon, authenticated, service_role;
--- `transactions` et `transaction_events` sont les deux seules tables ou `anon`
--- n'a AUCUN privilege en production : on le retablit.
-REVOKE ALL ON public.transactions      FROM anon;
+
+-- Retablissement EXACT des 3 exceptions relevees en production. Un GRANT global
+-- seul ne suffit pas : il accorde a `anon` la lecture de `admin_whitelist`, qui
+-- contient des adresses de courriel d'administrateurs. L'ACL de production est
+-- plus restrictive sur ces trois tables, et la sauvegarde doit l'etre aussi.
+REVOKE ALL ON public.transactions       FROM anon;
 REVOKE ALL ON public.transaction_events FROM anon;
+REVOKE ALL ON public.admin_whitelist    FROM anon, authenticated;
 
 -- -----------------------------------------------------------------------------
 -- 7. TRIGGERS
