@@ -71,7 +71,12 @@ export default function BackgroundRotation() {
           // premier écran. Aucune image lourde n'est chargée en priorité.
           loading="lazy"
           decoding="async"
-          fetchPriority="low"
+          // React 18.3 ne connait pas `fetchPriority` (ajout React 19) : il
+          // le passe en attribut inconnu, ce qui declenche un avertissement
+          // React a chaque rendu. On utilise l'attribut HTML natif en
+          // minuscules — meme effet navigateur, aucun bruit console. Ne pas
+          // revenir a la casse camelCase tant que React < 19.
+          fetchpriority="low"
           className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-[1200ms] ease-in-out ${
             !reducedMotion && i === currentIndex ? 'scene-kenburns' : ''
           }`}

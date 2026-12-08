@@ -121,11 +121,28 @@ CREATE INDEX IF NOT EXISTS idx_admin_notifications_non_lues
 -- la politique etait bonne, l'acces refusait avant de l'atteindre.
 --
 -- On accorde donc UNIQUEMENT ce qui est necessaire :
---   - SELECT et UPDATE (pour `read_at`) a `authenticated` ;
+--   - SELECT a `authenticated` ;
+--   - UPDATE **sur la seule colonne `read_at`**, PAS un UPDATE de table ;
 --   - rien du tout a `anon` : reactive on retire explicitement ;
 --   - ni INSERT ni DELETE a personne : seule la fonction de trigger, en
 --     SECURITY DEFINER, ecrit et supprime.
-GRANT SELECT, UPDATE ON public.admin_notifications TO authenticated;
+--
+-- CORRECTION MESUREE SUR BANC (repetition generale du 2026-12-07) :
+--   Un `GRANT UPDATE` de table laissait un administrateur authentifie
+--   reecrire `title`, `body`, `amount` ou `recipient_user_id`. Demonstration :
+--     SET ROLE authenticated; UPDATE admin_notifications SET title='TITRE FALSIFIE';
+--     -> UPDATE 1   (accepte : le contenu d'une notification est falsifiable)
+--   La politique RLS ne protege pas de cela : elle filtre les LIGNES, pas les
+--   COLONNES. Seul un privilege au niveau colonne l'empeche.
+--
+--   Avec `GRANT UPDATE (read_at)`, la meme requete echoue avec
+--   « permission denied for table admin_notifications ».
+--
+-- On retire d'abord tout privilege de table herite d'une application anterieure,
+-- sinon un `GRANT UPDATE (read_at)` posterieur ne RETIRE pas l'UPDATE de table.
+REVOKE UPDATE ON public.admin_notifications FROM authenticated;
+GRANT SELECT ON public.admin_notifications TO authenticated;
+GRANT UPDATE (read_at) ON public.admin_notifications TO authenticated;
 REVOKE INSERT, DELETE ON public.admin_notifications FROM authenticated;
 REVOKE ALL ON public.admin_notifications FROM anon;
 

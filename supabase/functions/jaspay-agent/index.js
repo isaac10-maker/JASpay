@@ -565,6 +565,12 @@ async function handler(req) {
         const MESSAGES = {
           ALREADY_PROCESSED:
             'Cette transaction a déjà été traitée. Actualisez la page pour voir son statut réel.',
+          // Rejeu idempotent : la transaction est DEJA dans le statut demande.
+          // Ce n'est ni un echec, ni un rejet financier : c'est une demande sans
+          // effet. Le message doit le dire, sinon l'agent croit avoir echoue et
+          // recommence, ce qui produit justement les doubles clics.
+          SAME_STATUS:
+            'Cette transaction possède déjà ce statut. Aucune modification n’a été nécessaire.',
           NOT_ASSIGNED:
             'Cette transaction n’est pas assignée à votre compte. Un administrateur doit vous l’assigner.',
           NOT_FOUND: 'Transaction introuvable ou supprimée.',
@@ -573,6 +579,10 @@ async function handler(req) {
         };
         const STATUTS = {
           ALREADY_PROCESSED: 409,
+          // 409 Conflict : etat de la ressource incompatible avec la demande.
+          // On ne renvoie PAS 400 (ce n'est pas une requete malformee) ni 500
+          // (ce n'est pas une panne) : le client peut traiter ce cas a part.
+          SAME_STATUS: 409,
           NOT_ASSIGNED: 403,
           NOT_FOUND: 404,
           INVALID_STATUS: 400,

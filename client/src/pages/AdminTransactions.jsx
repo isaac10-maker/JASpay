@@ -111,6 +111,26 @@ export default function AdminTransactions() {
         // On affiche donc un avertissement neutre, et on recharge pour
         // montrer le statut de la base. On ne masque rien : l'utilisateur
         // sait que le serveur a repondu quelque chose d'anormal.
+        // -------------------------------------------------------------------
+        // STATUT DEJA IDENTIQUE (SAME_STATUS)
+        // -------------------------------------------------------------------
+        // L'agent a demande un statut que la transaction possede deja. La base
+        // n'a rien modifie : ni evenement, ni notification. Ce n'est PAS un
+        // rejet financier, donc surtout pas une banniere rouge : afficher
+        // « echec » ferait croire a une erreur et pousserait l'agent a
+        // recliquer. On informe, sans alarmer, et on relit la base.
+        if (err.code === 'SAME_STATUS') {
+          setAvertissement(
+            err.message ||
+              'Cette transaction possède déjà ce statut. Aucune modification n’a été nécessaire.'
+          );
+          setSuccess('');
+          setRejetPour(null);
+          setMotifRejet('');
+          await loadTransactions();
+          return;
+        }
+
         if (err.code === 'AMBIGUOUS_RESULT') {
           setAvertissement(
             err.message ||

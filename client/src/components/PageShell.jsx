@@ -75,7 +75,12 @@ export default function PageShell({ children, maxWidth = 'max-w-7xl' }) {
                   width="1290"
                   height="200"
                   decoding="async"
-                  fetchPriority="high"
+                  // React 18.3 ne connait pas `fetchPriority` (ajout React 19) : il
+                  // le passe en attribut inconnu, ce qui declenche un avertissement
+                  // React a chaque rendu. On utilise l'attribut HTML natif en
+                  // minuscules — meme effet navigateur, aucun bruit console. Ne pas
+                  // revenir a la casse camelCase tant que React < 19.
+                  fetchpriority="high"
                 />
                 <img
                   src={jaspayMark}
@@ -84,7 +89,12 @@ export default function PageShell({ children, maxWidth = 'max-w-7xl' }) {
                   width="128"
                   height="128"
                   decoding="async"
-                  fetchPriority="high"
+                  // React 18.3 ne connait pas `fetchPriority` (ajout React 19) : il
+                  // le passe en attribut inconnu, ce qui declenche un avertissement
+                  // React a chaque rendu. On utilise l'attribut HTML natif en
+                  // minuscules — meme effet navigateur, aucun bruit console. Ne pas
+                  // revenir a la casse camelCase tant que React < 19.
+                  fetchpriority="high"
                 />
               </Link>
 

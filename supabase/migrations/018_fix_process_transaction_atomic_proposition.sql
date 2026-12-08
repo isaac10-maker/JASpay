@@ -144,6 +144,39 @@ BEGIN
     RETURN;   -- <-- sans ce RETURN, l UPDATE s executait quand meme
   END IF;
 
+  -- =========================================================================
+  -- IDEMPOTENCE : le statut demande est DEJA le statut courant
+  -- =========================================================================
+  --
+  -- Anomalie mesuree a la repetition generale du 2026-12-07, deux connexions
+  -- simultanees demandant `processing` sur la meme transaction :
+  --
+  --   CONNEXION A -> true / succes      (pending -> processing, fait le travail)
+  --   CONNEXION B -> true / succes      (processing -> processing, ne change RIEN)
+  --   transaction_events = 2            dont un evenement `processing -> processing`
+  --
+  -- Le verrou `FOR UPDATE` serialisait bien les appels : la B ne s'executait
+  -- qu'apres la A. Mais elle constatait `processing`, qui n'est PAS un etat
+  -- final, puis repassait l UPDATE et inserait un evenement. Resultat : un
+  -- succes annonce sans effet, et un historique contenant une transition qui
+  -- n'a jamais eu lieu. L'audit financier devient inexploitable.
+  --
+  -- Regle ajoutee : si le statut demande est deja celui de la transaction, on
+  -- refuse AVANT tout UPDATE et AVANT tout evenement. On ne ment pas a
+  -- l'appelant, on ne fabrique pas de trace.
+  --
+  -- ORDRE DES CONTROLES : cette garde vient APRES le test d'etat final. Une
+  -- transaction `completed` sur laquelle on redemande `completed` doit
+  -- repondre ALREADY_PROCESSED (statut terminal protege), et non SAME_STATUS.
+  -- La protection de l'etat final reste donc prioritaire.
+  IF v_current_status = p_new_status THEN
+    RETURN QUERY SELECT
+      false, 'SAME_STATUS',
+      'Cette transaction possede deja ce statut.',
+      p_transaction_id, v_current_status, v_current_status;
+    RETURN;
+  END IF;
+
   IF p_new_status NOT IN ('processing', 'completed', 'rejected', 'cancelled') THEN
     RETURN QUERY SELECT
       false, 'INVALID_STATUS', 'Statut invalide.',
