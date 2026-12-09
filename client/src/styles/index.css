@@ -636,3 +636,22 @@ a:focus-visible {
   object-position: center 62%;
   display: block;
 }
+
+/* ---------------------------------------------------------------------------
+   ADMINISTRATION — le fond du stade est la, mais il ne doit pas concurrencer
+   les chiffres. Un voile sombre decoratif, pose sur le conteneur de contenu,
+   rend les cartes lisibles sans rien masquer : il est en pseudo-element,
+   derriere le contenu (`z-index: 0` + contenu remonte).
+   --------------------------------------------------------------------------- */
+.admin-main {
+  position: relative;
+  isolation: isolate;
+}
+.admin-main::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(4, 9, 18, 0.62);
+  pointer-events: none;
+  z-index: -1;
+}
