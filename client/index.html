@@ -7,7 +7,19 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="description" content="JASpay — gestion des instructions de paiement mobile money et des dépôts/retraits vers les bookmakers." />
-    <meta name="theme-color" content="#090a0f" />
+    <meta name="theme-color" content="#050b18" />
+    <!-- Design System Stadium — polices.
+         `display=swap` : le texte s'affiche IMMÉDIATEMENT avec la police
+         système, puis bascule si Space Grotesk / Inter arrivent. Aucune
+         requête bloquante, aucune page blanche : si le réseau est lent ou si
+         la police est indisponible, l'interface reste lisible et complète.
+         `preconnect` évite un aller-retour DNS+TLS supplémentaire. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
+    />
     <title>JASpay — Votre partenaire de transactions sportifs</title>
   </head>
   <body>

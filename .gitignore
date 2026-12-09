@@ -36,3 +36,8 @@ Thumbs.db
 # Misc
 coverage/
 .turbo/
+
+# Scripts de sauvegarde et de restauration : ils manipulent la chaine de
+# connexion et sont executes a la main, sur le poste du proprietaire. Ils ne
+# doivent jamais entrer dans le depot. Les dumps eventuels, jamais non plus.
+supabase/backup/

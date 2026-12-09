@@ -4,7 +4,9 @@ import { invokeEdge } from '../lib/edgeFunctions';
 import { usePaymentConfig } from '../hooks/usePaymentConfig';
 import BackButton from '../components/BackButton';
 import PageShell from '../components/PageShell';
-import BrandLogo from '../components/BrandLogo';
+import { bloquerTouchesNumeriques, nettoyerSaisieNumerique } from '../utils/numericInput';
+import { invaliderDependants, peutAllerA, validerEtape } from '../utils/stepValidation';
+import BrandLogo, { findBrand } from '../components/BrandLogo';
 
 const STEPS = {
   BOOKMAKER: 'bookmaker',
@@ -34,6 +36,10 @@ export default function Withdraw() {
   const [step, setStep] = useState(STEPS.BOOKMAKER);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  // Message d'invalidation rattache a un champ ; distinct des echecs serveur.
+  const [erreurChamp, setErreurChamp] = useState(null);
+  // Plus haut index atteint : borne la navigation, interdit de sauter une etape.
+  const [indexMaxAtteint, setIndexMaxAtteint] = useState(0);
 
   // Meme hook que Deposit.jsx : les trois chargeurs etaient dupliques.
   // `direction = withdrawal` : l'operateur peut ne pas supporter les retraits,
@@ -44,6 +50,7 @@ export default function Withdraw() {
     paymentMethods,
     reload,
     loading: configLoading,
+    methodsLoading,
     error: configError,
     loadPaymentMethods,
   } = usePaymentConfig('withdrawal');
@@ -64,8 +71,12 @@ export default function Withdraw() {
 
   const handleBookmakerChange = (e) => {
     const id = e.target.value;
-    setForm((prev) => ({ ...prev, bookmaker_id: id }));
-    loadPaymentMethods(id);
+    // L'operateur depend du bookmaker : on l'invalide, ainsi que la reference
+    // et la preuve qui en decoulent. Compte, montant et telephone sont gardes.
+    setForm((prev) => invaliderDependants({ ...prev, bookmaker_id: id }, 'bookmaker_id'));
+    setErreurChamp(null);
+    setIndexMaxAtteint(0);
+    if (id) loadPaymentMethods(id);
   };
 
   // Retourne la reference generee, ou null en cas d'echec.
@@ -235,8 +246,51 @@ export default function Withdraw() {
     );
   }
 
+  // Le retrait N'EXIGE PAS de preuve de paiement (l'utilisateur recoit de
+  // l'argent, il n'en envoie pas) : `preuveRequise` et `regleInconnue` ne
+  // s'appliquent pas ici et ne sont pas transmis.
+  const contexteValidation = {
+    bookmakers,
+    paymentMethods,
+    methodsLoading,
+    preuveRequise: false,
+    regleInconnue: false,
+  };
+
+  const focusChamp = (champ) => {
+    if (!champ || typeof document === 'undefined') return;
+    const el = document.querySelector(`[name="${champ}"]`);
+    if (el && typeof el.focus === 'function') {
+      el.focus();
+      if (typeof el.scrollIntoView === 'function') {
+        el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+    }
+  };
+
+  // Meme verrou que le depot : on n'avance que si l'etape courante est valide,
+  // et jamais au-dela de l'etape deja atteinte.
   const goToStep = (index) => {
-    setStep(STEP_ORDER[Math.max(0, Math.min(STEP_ORDER.length - 1, index))]);
+    const cible = Math.max(0, Math.min(STEP_ORDER.length - 1, index));
+    const courantIndex = STEP_ORDER.indexOf(step);
+    const avance = cible > courantIndex;
+
+    if (avance) {
+      if (cible > indexMaxAtteint + 1) return;
+      const probleme = validerEtape(step, form, contexteValidation);
+      if (probleme) {
+        setErreurChamp(probleme);
+        setError('');
+        focusChamp(probleme.champ);
+        return;
+      }
+      setErreurChamp(null);
+      setIndexMaxAtteint((prev) => Math.max(prev, cible));
+    } else {
+      setErreurChamp(null);
+    }
+
+    setStep(STEP_ORDER[cible]);
   };
 
   return (
@@ -253,17 +307,27 @@ export default function Withdraw() {
           <div className="mt-4 md:mt-0 w-full md:w-auto flex">
             {STEP_ORDER.map((s, i) => (
               <div key={s} className="flex items-center gap-2">
-                <div
-                  className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-colors ${
-                    step === s
-                      ? 'bg-electric-500 text-white'
-                      : i < currentStepIndex
-                        ? 'bg-success-600 text-white'
-                        : 'bg-white/15 text-gray-400'
-                  }`}
-                >
-                  {i + 1}
-                </div>
+                {(() => {
+                  const accessible = peutAllerA(currentStepIndex, indexMaxAtteint)(i);
+                  return (
+                    <div
+                      onClick={() => { if (accessible) goToStep(i); }}
+                      aria-disabled={!accessible}
+                      title={accessible ? undefined : 'Complétez les étapes précédentes'}
+                      className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-colors ${
+                        step === s
+                          ? 'bg-electric-500 text-white'
+                          : i < currentStepIndex
+                            ? 'bg-success-600 text-white'
+                            : accessible
+                              ? 'bg-white/25 text-white cursor-pointer hover:bg-white/35'
+                              : 'bg-white/15 text-gray-400 cursor-not-allowed'
+                      }`}
+                    >
+                      {i + 1}
+                    </div>
+                  );
+                })()}
                 {i < STEP_ORDER.length - 1 && (
                   <div className={`h-px w-4 ${step === s ? 'bg-electric-500' : 'bg-white/20'}`} />
                 )}
@@ -320,7 +384,7 @@ export default function Withdraw() {
 
               <div className="space-y-3">
                 {bookmakers.map((b) => (
-                  <label key={b.id} className="flex items-center gap-3 cursor-pointer p-3 border rounded-lg hover:border-electric-500 hover:bg-white/10 transition-colors border-white/20">
+                  <label key={b.id} aria-label={b.name} className="flex items-center gap-3 cursor-pointer p-3 border rounded-lg hover:border-electric-500 hover:bg-white/10 transition-colors border-white/20">
                     <input
                       type="radio"
                       name="bookmaker_id"
@@ -329,11 +393,16 @@ export default function Withdraw() {
                       onChange={handleBookmakerChange}
                       className="w-4 h-4 text-electric-500"
                     />
-                    <BrandLogo name={b.name} className="h-7 w-auto max-w-[80px]" />
-                    <div className="min-w-0">
-                      <div className="font-medium text-white">{b.name}</div>
-                      <div className="text-xs text-gray-400">{b.technical_id}</div>
-                    </div>
+                    {/* Le logo officiel porte deja le nom commercial.
+                        On ne le repete donc pas en texte, et on n affiche
+                        jamais le slug technique (`1xbet`, `melbet`) qui
+                        n a aucun sens pour l utilisateur. Le nom reste
+                        accessible aux lecteurs d ecran via aria-label
+                        porte par le libelle, et l image garde son alt. */}
+                    <BrandLogo name={b.name} className="h-7 w-auto max-w-[110px]" />
+                    {!findBrand(b.name)?.src && (
+                      <span className="font-medium text-white min-w-0 truncate">{b.name}</span>
+                    )}
                   </label>
                 ))}
               </div>
@@ -348,6 +417,7 @@ export default function Withdraw() {
                 <label className="label-text">Identifiant de compte</label>
                 <input
                   type="text"
+                  name="bookmaker_account_id"
                   className="input-field"
                   placeholder="Ex: 123456789"
                   value={form.bookmaker_account_id}
@@ -365,16 +435,29 @@ export default function Withdraw() {
               <div className="space-y-4">
                 <div className="space-y-2">
                   <label className="label-text">Montant (XOF)</label>
+                  {/* `type="text"` + `inputMode="numeric"` : le type "number"
+                      acceptait « e », « E », « + » et « - » (notation
+                      scientifique). Le clavier numérique mobile est conserve,
+                      le filtrage est fait par notre code, y compris au
+                      collage. Voir utils/numericInput.js. */}
                   <input
-                    type="number"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
                     className="input-field"
                     placeholder="0"
+                    name="amount"
                     value={form.amount}
-                    onChange={(e) => setForm((prev) => ({ ...prev, amount: e.target.value }))}
+                    onChange={(e) =>
+                      setForm((prev) => ({ ...prev, amount: nettoyerSaisieNumerique(e.target.value) }))
+                    }
+                    onKeyDown={bloquerTouchesNumeriques}
                     required
-                    min="0"
-                    step="0.01"
+                    aria-describedby="montant-aide"
                   />
+                  <p id="montant-aide" className="text-xs text-gray-400">
+                    Chiffres uniquement. Pas de lettre, pas de signe.
+                  </p>
                 </div>
               </div>
             </>
@@ -385,13 +468,37 @@ export default function Withdraw() {
             <>
               <h2 className="text-lg font-bold text-white mb-4">4. Opérateur Mobile Money</h2>
               <div className="space-y-3">
-                {paymentMethods.length === 0 && (
-                  <p className="text-sm text-gray-300 p-3 bg-white/5 rounded-lg">
-                    Aucun opérateur Mobile Money n'est disponible pour ce bookmaker pour le moment. Réessayez plus tard.
+                {/* Memes trois etats que le depot : chargement, erreur, absence
+                    reelle. Un message unique laissait croire a une absence de
+                    configuration alors que la requete etait en cours. */}
+                {methodsLoading && (
+                  <div className="flex items-center gap-3 p-3 text-sm text-gray-300" role="status">
+                    <span className="w-4 h-4 border-2 border-electric-500 border-t-transparent rounded-full animate-spin" aria-hidden="true" />
+                    Chargement des opérateurs…
+                  </div>
+                )}
+
+                {!methodsLoading && configError && (
+                  <div role="alert" className="p-3 bg-danger/20 border border-danger/40 text-danger text-sm rounded-lg flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
+                    <span>{configError}</span>
+                    <button
+                      type="button"
+                      onClick={reload}
+                      className="shrink-0 px-3 py-1.5 rounded-lg border border-danger/50 hover:bg-danger/10 transition-colors text-xs font-medium"
+                    >
+                      Réessayer
+                    </button>
+                  </div>
+                )}
+
+                {!methodsLoading && !configError && paymentMethods.length === 0 && (
+                  <p className="text-sm text-gray-300 p-3 bg-white/5 rounded-lg" role="status">
+                    Aucun opérateur Mobile Money n&apos;est configuré pour ce bookmaker
+                    en retrait. Choisissez un autre bookmaker ou contactez le support.
                   </p>
                 )}
                 {paymentMethods.map((m) => (
-                  <label key={m.id} className="flex items-center gap-3 cursor-pointer p-3 border rounded-lg hover:border-electric-500 hover:bg-white/10 transition-colors border-white/20">
+                  <label key={m.id} aria-label={m.provider.name} className="flex items-center gap-3 cursor-pointer p-3 border rounded-lg hover:border-electric-500 hover:bg-white/10 transition-colors border-white/20">
                     <input
                       type="radio"
                       name="payment_provider_id"
@@ -400,9 +507,11 @@ export default function Withdraw() {
                       onChange={(e) => setForm((prev) => ({ ...prev, payment_provider_id: e.target.value }))}
                       className="w-4 h-4 text-electric-500"
                     />
-                    <BrandLogo name={m.provider.name} className="h-7 w-auto max-w-[80px]" />
+                    <BrandLogo name={m.provider.name} className="h-7 w-auto max-w-[110px]" />
                     <div className="min-w-0">
-                      <div className="font-medium text-white">{m.provider.name}</div>
+                      {!findBrand(m.provider.name)?.src && (
+                        <div className="font-medium text-white">{m.provider.name}</div>
+                      )}
                     </div>
                   </label>
                 ))}
@@ -423,6 +532,7 @@ export default function Withdraw() {
                   type="tel"
                   className="input-field"
                   placeholder="+228 XX XX XX XX"
+                  name="phone_number"
                   value={form.phone_number}
                   onChange={(e) => setForm((prev) => ({ ...prev, phone_number: e.target.value }))}
                   required
@@ -461,6 +571,7 @@ export default function Withdraw() {
                     type="text"
                     className="input-field"
                     placeholder="Ex : Bobo-Dioulasso"
+                    name="withdrawal_city"
                     value={form.withdrawal_city}
                     onChange={(e) => setForm((prev) => ({ ...prev, withdrawal_city: e.target.value }))}
                     required
@@ -473,6 +584,7 @@ export default function Withdraw() {
                     type="text"
                     className="input-field"
                     placeholder="Nom du point choisi sur le bookmaker"
+                    name="withdrawal_point"
                     value={form.withdrawal_point}
                     onChange={(e) => setForm((prev) => ({ ...prev, withdrawal_point: e.target.value }))}
                     required
@@ -540,6 +652,15 @@ export default function Withdraw() {
                 </div>
               </div>
             </>
+          )}
+
+          {erreurChamp && (
+            <div role="alert" className="mt-6 p-3 rounded-lg bg-danger/20 border border-danger/40 text-danger text-sm flex items-start gap-2">
+              <svg className="w-4 h-4 shrink-0 mt-0.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v4m0 4h.01M10.3 3.9 2.6 17a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
+              </svg>
+              <span>{erreurChamp.message}</span>
+            </div>
           )}
 
           {/* Boutons de navigation */}

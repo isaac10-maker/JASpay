@@ -1,0 +1,237 @@
+/**
+ * ============================================================================
+ * DESIGN SYSTEM STADIUM — JASpay
+ * ============================================================================
+ *
+ * Ce fichier est la couche commune de la refonte. Il ne REMPLACE pas les
+ * classes existantes (`btn-primary`, `input-field`, `card`, `badge-*` de
+ * index.css) : les pages déjà en production continuent de fonctionner à
+ * l'identique. Il ajoute une couche `ds-*` que les nouvelles pages utilisent.
+ *
+ * RÈGLES DE CONCEPTION
+ * - Une seule source de vérité pour chaque valeur : les couleurs viennent de
+ *   `tailwind.config.js` (thème `stadium`), pas de valeurs écrites à la main.
+ * - Aucune animation décorative permanente. Les transitions servent à
+ *   accompagner une action, jamais à meubler.
+ * - Tout état est communiqué par un TEXTE, pas seulement par une couleur :
+ *   exigence d'accessibilité, et aussi de lisibilité en plein soleil sur un
+ *   téléphone.
+ * - Les contrastes respectent WCAG AA sur fond nocturne.
+ * - `prefers-reduced-motion` neutralise toutes les transitions.
+ */
+
+
+/* --- 1. Surfaces ------------------------------------------------------ */
+
+/* Panneau principal : la surface par défaut des contenus posés sur la scène.
+   Bord discret + ombre profonde, pour se détacher du décor sans le masquer. */
+.ds-panneau {
+  @apply rounded-stadium-lg border border-white/10 bg-stadium-nuit2/85 backdrop-blur-md;
+  box-shadow: 0 24px 64px -16px rgba(0, 0, 0, 0.75);
+}
+
+/* Variante opaque : pour les formulaires financiers, où le flou derrière
+   nuit à la lecture des montants. */
+.ds-panneau--opaque {
+  @apply bg-stadium-nuit2 border-white/10 backdrop-blur-none;
+}
+
+.ds-panneau-entete {
+  @apply flex items-start justify-between gap-4 border-b border-white/10 px-5 py-4;
+}
+
+.ds-panneau-corps {
+  @apply px-5 py-4;
+}
+
+.ds-panneau-pied {
+  @apply flex flex-wrap items-center justify-end gap-3 border-t border-white/10 px-5 py-4;
+}
+
+/* --- 2. Typographie --------------------------------------------------- */
+
+.ds-titre {
+  @apply font-display font-semibold tracking-tight text-stadium-brume;
+}
+
+.ds-titre-1 { @apply ds-titre text-2xl sm:text-3xl; }
+.ds-titre-2 { @apply ds-titre text-xl sm:text-2xl; }
+.ds-titre-3 { @apply ds-titre text-base sm:text-lg; }
+
+.ds-texte     { @apply font-text text-sm text-stadium-brume/90 leading-relaxed; }
+.ds-texte-fin { @apply font-text text-xs text-stadium-cendre leading-relaxed; }
+
+/* Étiquette de section : petites capitales espacées, lisible sans crier. */
+.ds-etiquette {
+  @apply font-text text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-stadium-cyan/80;
+}
+
+/* --- 3. Boutons -------------------------------------------------------
+   Un seul style primaire par écran : c'est l'action attendue. Le reste est
+   secondaire ou discret. Toute cible fait au moins 44 px de haut (tactile). */
+
+.ds-btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-stadium px-5 font-text text-sm font-semibold;
+  @apply min-h-[44px] transition-colors duration-150;
+  @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stadium-cyan focus-visible:ring-offset-2 focus-visible:ring-offset-stadium-nuit;
+  @apply disabled:cursor-not-allowed disabled:opacity-50;
+}
+
+.ds-btn--primaire {
+  @apply bg-stadium-vert text-stadium-nuit hover:bg-stadium-vert/90;
+  box-shadow: 0 8px 24px -10px rgba(163, 230, 53, 0.55);
+}
+
+.ds-btn--secondaire {
+  @apply border border-white/20 bg-white/5 text-stadium-brume hover:border-stadium-cyan/60 hover:bg-white/10;
+}
+
+.ds-btn--discret {
+  @apply text-stadium-cendre hover:text-stadium-brume;
+}
+
+.ds-btn--danger {
+  @apply border border-red-400/40 bg-red-500/10 text-red-200 hover:bg-red-500/20;
+}
+
+/* --- 4. Champs --------------------------------------------------------
+   La bordure de focus est TOUJOURS visible : on doit pouvoir remplir un
+   formulaire au clavier sans jamais perdre où l'on est. */
+
+.ds-champ {
+  @apply w-full rounded-stadium border border-white/15 bg-stadium-nuit/70 px-4 font-text text-sm text-stadium-brume;
+  @apply min-h-[44px] placeholder:text-stadium-cendre/60 transition-colors duration-150;
+  @apply focus:border-stadium-cyan focus:outline-none focus:ring-1 focus:ring-stadium-cyan;
+  @apply disabled:cursor-not-allowed disabled:opacity-60;
+}
+
+.ds-champ--erreur {
+  @apply border-red-400/70 focus:border-red-400 focus:ring-red-400;
+}
+
+.ds-label {
+  @apply mb-1.5 block font-text text-xs font-medium text-stadium-cendre;
+}
+
+.ds-aide {
+  @apply mt-1.5 font-text text-xs text-stadium-cendre/80;
+}
+
+.ds-erreur {
+  @apply mt-1.5 flex items-start gap-1.5 font-text text-xs text-red-300;
+}
+
+/* --- 5. Badges d'état -------------------------------------------------
+   Chaque badge porte son TEXTE. La couleur ne fait que renforcer. */
+
+.ds-badge {
+  @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-text text-[0.72rem] font-semibold;
+  @apply border;
+}
+
+.ds-badge--attente    { @apply border-amber-300/40 bg-amber-400/15 text-amber-200; }
+.ds-badge--encours    { @apply border-sky-300/40 bg-sky-400/15 text-sky-200; }
+.ds-badge--valide     { @apply border-stadium-vert/40 bg-stadium-vert/15 text-stadium-vert; }
+.ds-badge--refuse     { @apply border-red-400/40 bg-red-500/15 text-red-200; }
+.ds-badge--annule     { @apply border-white/20 bg-white/5 text-stadium-cendre; }
+
+/* --- 6. Tableaux ------------------------------------------------------
+   Denses et lisibles, y compris en administration. Pas de zèbre agressif :
+   une ligne sur deux légèrement éclaircie suffit à suivre une ligne large. */
+
+.ds-tableau {
+  @apply w-full border-collapse font-text text-sm;
+}
+
+.ds-tableau thead th {
+  @apply sticky top-0 z-10 border-b border-white/10 bg-stadium-nuit2 px-3 py-2.5 text-left;
+  @apply text-[0.7rem] font-semibold uppercase tracking-wider text-stadium-cendre;
+}
+
+.ds-tableau tbody td {
+  @apply border-b border-white/5 px-3 py-2.5 text-left text-stadium-brume/90 align-top;
+}
+
+.ds-tableau tbody tr:nth-child(even) {
+  @apply bg-white/5;
+}
+
+.ds-tableau tbody tr:hover {
+  @apply bg-white/10;
+}
+
+/* --- 7. États : chargement, vide, erreur ------------------------------
+   Ne jamais laisser un écran muet : on dit toujours ce qui se passe. */
+
+.ds-etat-bloc {
+  @apply flex flex-col items-center justify-center gap-2 rounded-stadium border border-white/10 bg-white/5 px-6 py-10 text-center;
+}
+
+.ds-squelette {
+  @apply animate-pulse rounded bg-white/10;
+}
+
+/* Barre de progression indéterminée : 2 px, aucune boucle coûteuse. */
+.ds-progression {
+  @apply h-0.5 w-full overflow-hidden rounded bg-white/10;
+}
+
+.ds-progression > span {
+  @apply block h-full w-1/3 bg-stadium-cyan;
+  animation: ds-glisse 1.4s ease-in-out infinite;
+}
+
+@keyframes ds-glisse {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(400%); }
+}
+
+/* --- 8. Lien ---------------------------------------------------------- */
+
+.ds-lien {
+  @apply font-text text-stadium-cyan underline-offset-4 hover:underline;
+  @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stadium-cyan focus-visible:ring-offset-2 focus-visible:ring-offset-stadium-nuit;
+}
+
+
+
+/* Repère visuel de zone défilable, sans scrollbar moches sur mobile. */
+.ds-defile {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+
+.ds-defile::-webkit-scrollbar { width: 8px; height: 8px; }
+.ds-defile::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+}
+
+/* Texte masqué VISUELLEMENT mais lu par les lecteurs d'écran.
+   `display:none` ou `visibility:hidden` le retirerait de l'arbre
+   d'accessibilité : ce n'est pas la même chose. */
+.ds-lecteur-seul {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+
+/* Mouvement réduit : toutes les transitions et animations du design system
+   sont neutralisées. Les états restent distinguables (couleur + texte). */
+@media (prefers-reduced-motion: reduce) {
+  .ds-btn,
+  .ds-champ,
+  .ds-lien,
+  .ds-progression > span,
+  .ds-squelette {
+    transition: none !important;
+    animation: none !important;
+  }
+}

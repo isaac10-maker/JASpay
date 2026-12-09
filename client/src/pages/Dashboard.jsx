@@ -85,11 +85,14 @@ export default function Dashboard() {
             Bienvenue sur <span className="text-electric-400">JASpay</span>
           </h1>
 
-          {/* Le libelle du role etait calcule puis jamais rendu : l utilisateur
-              ne voyait nulle part sous quel role il agit. */}
+          {/* Le role reste affiche : l utilisateur doit savoir sous quel role
+              il agit. En revanche le prefixe « Compte » etait redondant avec
+              le titre « Bienvenue sur JASpay » et composait, pour un role
+              ordinaire, le libelle « Compte utilisateur » — une etiquette
+              vide de sens en en-tete. */}
           {profile && (
             <p className="mb-3 inline-flex items-center gap-2 text-xs font-medium text-electric-300 bg-electric-500/10 border border-electric-500/25 rounded-full px-3 py-1">
-              Compte {roleLabel}
+              {roleLabel}
             </p>
           )}
           <p className="text-xl text-gray-300 mb-8 max-w-2xl mx-auto leading-relaxed">
@@ -272,7 +275,7 @@ export default function Dashboard() {
       <footer className="z-10 border-t border-white/10 bg-space-900/50 px-4 py-8 max-w-7xl mx-auto">
         <div className="flex flex-col md:flex-row justify-between items-center gap-4">
           <p className="text-sm text-gray-400">
-            JASpay — Plateforme de paiement sécurisée. Propulsé par Supabase.
+            JASpay — Plateforme de paiement sécurisée.
           </p>
           <div className="flex gap-6">
             <Link to="/cgu" className="text-sm text-gray-400 hover:text-electric-400 transition-colors">

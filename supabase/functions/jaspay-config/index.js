@@ -208,7 +208,7 @@ async function handler(req) {
 
       const select =
         'id,is_active,min_amount,max_amount,fee_percent,fee_fixed,' +
-        'provider:payment_providers(id,name,technical_id,supports_deposit,supports_withdrawal,ussd_instructions)';
+        'provider:payment_providers(id,name,technical_id,is_active,supports_deposit,supports_withdrawal,ussd_instructions)';
 
       let query = 'payment_methods?select=' + encodeURIComponent(select) + '&is_active=eq.true';
 
@@ -217,7 +217,33 @@ async function handler(req) {
       }
 
       const rows = await restGet(query, userToken);
-      const methods = Array.isArray(rows) ? rows : [];
+      const toutesLesMethodes = Array.isArray(rows) ? rows : [];
+
+      // ---------------------------------------------------------------------
+      // DEUX FILTRES QUI MANQUAIENT
+      // ---------------------------------------------------------------------
+      // 1. `payment_methods.is_active` ne suffit pas : une methode peut rester
+      //    active alors que son OPERATEUR a ete desactive. Constate en
+      //    production le 2026-12-05 : Flooz et Orange Money sont inactifs mais
+      //    leurs methodes restaient actives, donc l interface proposait un
+      //    operateur indisponible.
+      //
+      // 2. `supports_deposit` / `supports_withdrawal` n'etaient pas lus ici.
+      //    Une methode de retrait pouvait donc apparaitre pour un operateur qui
+      //    ne prend pas en charge les retraits. Le controle existait a la
+      //    creation de transaction, mais l utilisateur voyait l option.
+      //
+      // Les deux filtres sont appliques ICI, dans le sens de l operation
+      // demandee. Les operateurs sans methode active pour ce bookmaker et cette
+      // direction ne sont donc plus proposes.
+      const cleCapacite = direction === 'withdrawal' ? 'supports_withdrawal' : 'supports_deposit';
+
+      const methods = toutesLesMethodes.filter((m) => {
+        const op = m.provider;
+        if (!op) return false;
+        if (op.is_active !== true) return false;
+        return op[cleCapacite] === true;
+      });
 
       // Toutes les instructions actives de la direction demandee, en une
       // requete. Le filtrage par operateur et par bookmaker se fait ensuite,

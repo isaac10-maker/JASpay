@@ -89,11 +89,18 @@ export default function BrandLogo({
     return <NeutralBadge label={brand.alt} className="h-9" />;
   }
 
+  // La hauteur declaree par la marque prime sur la classe generique : un
+  // fichier presque carre (Moov) a besoin d'etre plus haut qu'un logotype
+  // large pour rester lisible a taille egale de carte.
+  const classeImage = brand.hauteur
+    ? className.replace(/\bh-\d+\b/, brand.hauteur)
+    : className;
+
   const img = (
     <img
       src={brand.src}
       alt={brand.alt}
-      className={`object-contain ${className}`}
+      className={`object-contain ${classeImage}`}
       loading="lazy"
       decoding="async"
     />
@@ -105,10 +112,16 @@ export default function BrandLogo({
   // marine (invisible sur le fond spatial noir), le 1win est blanc, le Mixx est
   // jaune. Une plaque claire commune garantit que chaque marque reste lisible,
   // sans retoucher les logos eux-mêmes.
+  // 'auto' : le fichier porte deja sa propre pastille opaque (losange Moov).
+  // Ajouter une surface doublerait le cadre et reduirait le logo utile.
+  if (brand.plate === 'auto') {
+    return <span className="shrink-0 inline-flex items-center justify-center">{img}</span>;
+  }
+
   const plateClass =
     brand.plate === 'dark'
       ? 'bg-space-900/90 border border-white/15'
-      : 'bg-white/95';
+      : 'bg-white/95 border border-white/10';
 
   return (
     <span

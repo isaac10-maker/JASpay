@@ -40,6 +40,21 @@ export default {
           600: '#16a34a', // Vert validé pour opérations validées
           700: '#15803d',
         },
+        // --- Design System Stadium ---------------------------------------
+        // Ajoutees au bloc existant : electric/marine/space/danger restent
+        // intacts, les pages en production ne changent pas.
+        stadium: {
+          nuit: '#050b18',
+          nuit2: '#0a1b33',
+          nuit3: '#12263f',
+          anthracite: '#151a21',
+          vert: '#a3e635',
+          vertFonce: '#65a30d',
+          cyan: '#22d3ee',
+          cyanFonce: '#0e7490',
+          brume: '#e8f4ff',
+          cendre: '#9fb3c8',
+        },
         danger: {
           DEFAULT: '#ef4444',
           50: '#fef2f2',
@@ -53,6 +68,25 @@ export default {
       },
       fontFamily: {
         sans: ['system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+        // Design System Stadium : Space Grotesk pour les titres, avec repli
+        // système immédiat (aucune requête bloquante). Chargée en `swap` via
+        // <link> dans index.html. Si la police ne charge pas, l'interface
+        // reste parfaitement lisible.
+        display: ['"Space Grotesk"', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'sans-serif'],
+        // Inter pour le texte courant.
+        text: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+        mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+      },
+      // Échelles d'espacement et de rayon : une seule source de vérité.
+      borderRadius: {
+        stadium: '0.75rem',
+        'stadium-lg': '1.25rem',
+      },
+      boxShadow: {
+        // Halo du vert de marque, utilisé avec parcimonie (état actif seulement).
+        halo: '0 0 0 1px rgba(163, 230, 53, 0.35), 0 8px 32px -8px rgba(163, 230, 53, 0.45)',
+        'halo-cyan': '0 0 0 1px rgba(34, 211, 238, 0.35), 0 8px 32px -8px rgba(34, 211, 238, 0.4)',
+        panneau: '0 24px 64px -16px rgba(0, 0, 0, 0.75)',
       },
       animation: {
         'fade-in': 'fadeIn 0.4s ease-out',
