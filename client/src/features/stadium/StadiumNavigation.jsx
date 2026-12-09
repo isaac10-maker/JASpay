@@ -21,9 +21,22 @@
  */
 
 import { memo } from 'react';
+import { Link } from 'react-router-dom';
 import { DESTINATIONS } from './stadium';
 
-function StadiumNavigation({ destinationCourante, onChoisir, visible = false }) {
+/**
+ * `avecAdministration` : les comptes administrateur voyaient autrefois six
+ * entrées (les cinq destinations + l'administration). Le propriétaire ne veut
+ * ni sixième plateforme, ni sixième trajet de ballon : le bouton est donc
+ * ajouté ICI, dans la même barre, à la suite des autres, sans toucher au
+ * décor ni aux trajectoires. Les autres comptes ne le voient pas.
+ */
+function StadiumNavigation({
+  destinationCourante,
+  onChoisir,
+  visible = false,
+  avecAdministration = false,
+}) {
   return (
     <nav
       className={`sd-nav${visible ? '' : ' sd-nav--discret'}`}
@@ -42,6 +55,13 @@ function StadiumNavigation({ destinationCourante, onChoisir, visible = false }) 
             </button>
           </li>
         ))}
+        {avecAdministration && (
+          <li>
+            <Link className="sd-nav-lien sd-nav-lien--admin" to="/admin">
+              Administration
+            </Link>
+          </li>
+        )}
       </ul>
     </nav>
   );

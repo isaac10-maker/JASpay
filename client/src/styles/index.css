@@ -613,8 +613,20 @@ a:focus-visible {
 .page-shell-fond {
   position: fixed;
   inset: 0;
+  /* z-index 0, et le contenu explicitement remonte d'un cran
+     (.page-shell-contenu, z-index 1). Un z-index NEGATIF paraissait plus
+     simple, mais il fait passer le fond DERRIERE le fond du <body> : la
+     pelouse disparaissait. Ici l'ordre est explicite et sans ambiguite. */
   z-index: 0;
   pointer-events: none;
+}
+
+/* Le contenu des pages est TOUJOURS au-dessus du fond. Sans ce cran explicite,
+   un fond positionne passait au-dessus des blocs non positionnes et masquait
+   la page entiere — c'est ce qui rendait Transactions VIDE en production. */
+.page-shell-contenu {
+  position: relative;
+  z-index: 1;
 }
 
 .page-shell-fond img {

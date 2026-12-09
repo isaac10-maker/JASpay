@@ -4,6 +4,8 @@ import { ADMIN_ICONS, IconFallback } from '../components/icons/AdminIcons';
 import NotificationBell from '../components/NotificationBell';
 import { useAdminNotifications } from '../hooks/useAdminNotifications';
 import { useAuth } from '../context/AuthContext';
+import fondPages from '../assets/images/stadium/stadium-fond-pages.webp';
+import fondPagesPortrait from '../assets/images/stadium/stadium-fond-pages-portrait.webp';
 
 /**
  * AdminLayout — Disposition de l'espace administrateur (thème spatial).
@@ -77,7 +79,17 @@ export default function AdminLayout() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col overflow-x-hidden">
+    <>
+      {/* Le stade est aussi le décor de l'administration : la pelouse commune,
+          posée derrière tout le contenu. C'est le même fichier que celui des
+          pages utilisateur, donc aucun téléchargement supplémentaire.
+          `z-index: 0` + contenu remonté d'un cran : l'ordre est explicite. */}
+      <picture className="page-shell-fond" aria-hidden="true">
+        <source media="(max-width: 767px)" srcSet={fondPagesPortrait} />
+        <img src={fondPages} alt="" aria-hidden="true" draggable="false" decoding="async" />
+      </picture>
+
+    <div className="page-shell-contenu min-h-screen flex flex-col overflow-x-hidden">
       {/* Barre supérieure admin - glassmorphism */}
       <header className="bg-space-900/80 backdrop-blur-md border-b border-white/10 sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -199,5 +211,6 @@ export default function AdminLayout() {
         </main>
       </div>
     </div>
+    </>
   );
 }

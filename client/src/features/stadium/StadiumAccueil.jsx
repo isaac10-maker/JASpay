@@ -37,6 +37,7 @@ import { useNavigate } from 'react-router-dom';
 import StadiumScene from './StadiumScene';
 import StadiumTransition from './StadiumTransition';
 import StadiumNavigation from './StadiumNavigation';
+import { useAuth } from '../../context/AuthContext';
 import StadiumHud from './StadiumHud';
 import StadiumZoom from './StadiumZoom';
 import { destinationsAffichees, usePortrait, useStadiumCamera } from './useStadiumCamera';
@@ -44,6 +45,11 @@ import { DESTINATIONS, TIMING, trouverDestination } from './stadium';
 import './stadium.css';
 
 export default function StadiumAccueil() {
+  // Les comptes administrateur ont une entrée de plus dans la barre du bas.
+  // On lit les rôles déjà chargés par AuthContext : aucune requête ajoutée.
+  const { userRoles = [] } = useAuth();
+  const estAdmin = userRoles.includes('admin') || userRoles.includes('super_admin');
+
   const navigate = useNavigate();
 
   // Destination que le ballon occupe visuellement. Elle suit le trajet.
@@ -209,6 +215,7 @@ export default function StadiumAccueil() {
         destinationCourante={destinationCourante}
         onChoisir={choisir}
         visible={animationReduite}
+        avecAdministration={estAdmin}
       />
     </div>
   );

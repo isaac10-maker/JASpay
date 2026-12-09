@@ -45,18 +45,18 @@ export default function PageShell({ children, maxWidth = 'max-w-7xl' }) {
   ];
 
   return (
-    <div
-      // Pas de fond opaque ici : les calques de fond (étoiles, scènes sportives)
-      // sont en `fixed z-[-1]` ; un `bg-space-900` sur ce conteneur les masquerait
-      // entièrement. La couleur de repli est portée par <body> dans index.css.
-      className="min-h-screen text-white relative overflow-x-clip"
-      style={{ '--back-top': '6.5rem' }}
-    >
+    <>
       {/* Fond commun aux pages réelles : la PELOUSE DU STADE, sans les plots ni
-          le titre. C'est la même image que l'accueil, mais nettoyée de ses
-          plateformes et assombrie : les pages Dépôt, Retrait, Transactions et
-          Mes numéros baignent donc dans le même univers que le stade, sans que
-          le fond ne concurrence le contenu.
+          le titre. C'est la même image que l'accueil, nettoyée de ses
+          plateformes et assombrie : Dépôt, Retrait, Transactions et Mes numéros
+          baignent donc dans le même univers que le stade, sans que le fond ne
+          concurrence le contenu.
+
+          POURQUOI ICI, EN FRÈRE ET NON EN ENFANT : le conteneur ci-dessous est
+          en `position: relative`, ce qui crée un contexte d'empilement. Un
+          enfant en `z-index: -1` passerait derrière le fond de ce conteneur et
+          deviendrait invisible. En frère, il reste dans le contexte de la page
+          et se place derrière tout le contenu, de façon fiable.
           `aria-hidden` + `alt` vide : c'est un décor, il ne dit rien.
           Deux fichiers (paysage / portrait) : le recadrage n'est pas le même,
           et une seule image étirée donnerait une pelouse déformée. */}
@@ -64,11 +64,14 @@ export default function PageShell({ children, maxWidth = 'max-w-7xl' }) {
         <source media="(max-width: 767px)" srcSet={fondPagesPortrait} />
         <img src={fondPages} alt="" aria-hidden="true" draggable="false" decoding="async" />
       </picture>
-      {/* Le décor de fond (scènes sportives + objets flottants) n'est plus monté
-          ici : il est réservé à l'accueil, à la connexion et à l'inscription, via
-          <PageDecor />. Sur Dépôt, Retrait, Mes transactions et Mes numéros il
-          n'apparaît plus — ces écrans demandent de la concentration. */}
 
+    <div
+      // Pas de fond opaque ici : les calques de fond (étoiles, scènes sportives)
+      // sont en `fixed z-[-1]` ; un `bg-space-900` sur ce conteneur les masquerait
+      // entièrement. La couleur de repli est portée par <body> dans index.css.
+      className="page-shell-contenu min-h-screen text-white relative overflow-x-clip"
+      style={{ '--back-top': '6.5rem' }}
+    >
       <nav className="sticky top-0 z-50">
         {/* Bandeau défilant : messages définis par l'admin, sinon messages du jour */}
         <MenuMarquee />
@@ -220,5 +223,6 @@ export default function PageShell({ children, maxWidth = 'max-w-7xl' }) {
 
       {children}
     </div>
+    </>
   );
 }

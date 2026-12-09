@@ -1195,3 +1195,70 @@
 @media (prefers-reduced-motion: reduce) {
   .sd-hud-cloche { transition: none; }
 }
+
+
+/* ===========================================================================
+   PORTRAIT ET TABLETTE — la pelouse a plat, sans perspective
+   ===========================================================================
+   Le décor en perspective ne supporte pas le recadrage : sur un téléphone, les
+   plots peints ne coïncident plus avec les boutons, et tout paraît superposé.
+   En portrait on affiche donc la pelouse A PLAT (la même que le fond des
+   pages, en plus lumineux) et les cinq destinations en grille. Le ballon roule
+   toujours, la navigation est la même — seule la mise en scène change.
+   =========================================================================== */
+
+.sd-scene[data-portrait] {
+  background-image: url('../../assets/images/stadium/stadium-fond-pages-portrait.webp');
+  background-size: cover;
+  background-position: center 55%;
+  background-repeat: no-repeat;
+  /* Comme l'image est assombrie pour l'usage « fond de page », on la remonte
+     en luminosité ici : c'est la scène principale, pas un arrière-plan. */
+}
+
+.sd-scene[data-portrait]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(4, 10, 22, 0.55) 0%, rgba(4, 10, 22, 0.18) 45%, rgba(4, 10, 22, 0.65) 100%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Les plateformes du portrait sont plus franches : sur fond uni, un léger
+   relief suffit à les détacher, sans le halo des plots du décor. */
+.sd-scene[data-portrait] .sd-dest-face {
+  background: linear-gradient(180deg, rgba(10, 28, 44, 0.72) 0%, rgba(5, 15, 26, 0.92) 100%);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(163, 230, 53, 0.28);
+  border-radius: 14px;
+  padding: 10px 16px 12px;
+}
+
+.sd-scene[data-portrait] .sd-dest-label {
+  font-size: clamp(0.82rem, 3.6vw, 1rem);
+}
+
+/* Cible tactile confortable sur mobile et tablette. */
+@media (max-width: 1023px) {
+  .sd-transition {
+    padding: 0 4vw;
+  }
+  .sd-ball {
+    width: 17%;
+    max-width: 120px;
+  }
+}
+
+/* Le bouton Administration, quand il s'ajoute à la barre du bas, se distingue
+   sans crier : même forme, même cible tactile, un liseré d'accent. */
+.sd-nav-lien--admin {
+  border-color: rgba(163, 230, 53, 0.45);
+  color: #d9f99d;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.sd-nav-lien--admin:hover {
+  background: rgba(163, 230, 53, 0.12);
+}

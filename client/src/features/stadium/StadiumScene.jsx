@@ -23,7 +23,7 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import decorPaysage from '../../assets/images/stadium/stadium-decor.webp';
 import decorPortrait from '../../assets/images/stadium/stadium-decor-portrait.webp';
-import { decalageParallaxe } from './useStadiumCamera';
+import { decalageParallaxe, usePortrait } from './useStadiumCamera';
 import { DECOR } from './stadium';
 
 const DECOR_LARGEUR = DECOR.width;
@@ -71,6 +71,7 @@ function echelleCouverture(scene) {
 
 function StadiumScene({ camera, simplifie = false, children }) {
   const { dx, dy } = decalageParallaxe(camera, 1);
+  const portrait = usePortrait();
   // Mesure de la scène : sert à calculer de combien agrandir le décor pour
   // qu'il couvre l'écran. Recalculé au changement de taille, jamais en boucle.
   const sceneRef = useRef(null);
@@ -99,7 +100,12 @@ function StadiumScene({ camera, simplifie = false, children }) {
   };
 
   return (
-    <div className="sd-scene" data-simplifie={simplifie || undefined} ref={sceneRef}>
+    <div
+      className="sd-scene"
+      data-simplifie={simplifie || undefined}
+      data-portrait={portrait || undefined}
+      ref={sceneRef}
+    >
       {/* Fond cinéma : la MÊME image, agrandie et floutée, comble les bandes
           laissées par le cadrage. Ce n'est ni du noir, ni une autre image : le
           décor reste visible jusqu'aux bords, la composition garde son
@@ -115,6 +121,19 @@ function StadiumScene({ camera, simplifie = false, children }) {
         aria-hidden="true"
         draggable="false"
       />
+      {/* EN PORTRAIT, PAS DE DÉCOR EN PERSPECTIVE.
+          Le décor est une image en perspective vue de face, dessinée pour un
+          écran large. Recadrée sur 550 px de large, elle grossit tellement que
+          les plots peints ne coïncident plus avec les boutons posés dessus :
+          à l'écran, les libellés semblent se superposer les uns aux autres.
+          C'est exactement ce que le propriétaire a signalé sur téléphone.
+
+          On affiche donc, en portrait, la PELOUSE À PLAT (la même image que le
+          fond des pages, non assombrie) et les cinq destinations disposées en
+          grille lisible (voir PORTRAIT_LAYOUT). Bonus : la vue portrait du
+          décor, qui pèse 111 Ko, n'est plus téléchargée sur mobile — c'est
+          autant de gagné pour le temps de chargement. */}
+      {!portrait && (
       <picture>
         {/* Le décor change de FICHIER selon le cadrage : en portrait c'est un
             recadrage dédié (550×764), pas le paysage réduit. Le choix suit
@@ -133,6 +152,7 @@ function StadiumScene({ camera, simplifie = false, children }) {
           draggable="false"
         />
       </picture>
+      )}
 
       {/* Voile : garantit le contraste des textes qui passent par-dessus,
           quelle que soit la zone du décor. Très léger en haut, plus dense
