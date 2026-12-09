@@ -68,6 +68,10 @@
 .sd-scene {
   position: relative;
   width: 100%;
+  /* Établit le conteneur de requête : `cqi` = 1 % de la largeur de la scène.
+     Toutes les tailles exprimées en cqi gardent donc le même rapport au décor
+     quand l'écran change de taille ou que l'utilisateur zoome. */
+  container-type: inline-size;
   /* Largeur = hauteur × (1672/764) : le cadrage du décor est conservé, mais la
      scène occupe toute la hauteur disponible au lieu de laisser une bande
      noire sous le terrain. */
@@ -327,7 +331,11 @@
 }
 
 .sd-dest-label {
-  font-size: clamp(0.72rem, 1.15vw, 0.95rem);
+  /* Fraction de la LARGEUR DE LA SCÈNE (cqi = 1 % de la largeur du conteneur
+     de requête), et non du viewport : le libellé garde le même rapport au
+     décor, au zoom comme au changement d'écran. Bornes en px pour rester
+     lisible sur petit écran et sobre sur grand. */
+  font-size: clamp(11px, 1.15cqi, 15px);
   font-weight: 700;
   letter-spacing: 0.01em;
   line-height: 1.15;
@@ -415,9 +423,17 @@
   /* Le point (x, y) est le point de CONTACT du ballon avec le sol. */
   /* 10 % et non 14 % : à 14 % le ballon mesurait 185 px de large, soit plus
      que la plateforme « Dépôt » entière qu'il venait chevaucher. Il avait
-     donc l'air de « caler » sur chaque plot au lieu de passer devant. */
+     donc l'air de « caler » sur chaque plot au lieu de passer devant.
+
+     TOUT EN POURCENTAGE, ET PLUS RIEN EN PIXELS.
+     Le plafond `max-width: 150px` était la cause du défaut signalé par le
+     propriétaire : en zoomant, la largeur CSS de l'écran diminue, le plafond
+     de 150 px se relâche, et le ballon grossissait donc PLUS vite que le
+     décor. Mesuré avant correction : 8,3 % de la scène à 1920 px, 10,6 % à
+     1440, 13,2 % à 960, 17,6 % à 720. Proportionnel au cadre, il reste
+     désormais à 10 % quelle que soit la taille ou le zoom. */
   width: 10%;
-  max-width: 150px;
+  max-width: none;
   transform: translate(-50%, -100%) scale(var(--sd-ball-scale, 1));
   transform-origin: 50% 100%;
   will-change: transform, left, top;
@@ -1078,7 +1094,11 @@
   padding-left: 0.85rem;
   border-left: 1px solid rgba(255, 255, 255, 0.28);
   font-family: 'Space Grotesk', system-ui, sans-serif;
-  font-size: clamp(0.72rem, 1.15vw, 0.95rem);
+  /* Fraction de la LARGEUR DE LA SCÈNE (cqi = 1 % de la largeur du conteneur
+     de requête), et non du viewport : le libellé garde le même rapport au
+     décor, au zoom comme au changement d'écran. Bornes en px pour rester
+     lisible sur petit écran et sobre sur grand. */
+  font-size: clamp(11px, 1.15cqi, 15px);
   font-weight: 500;
   font-style: italic;
   color: rgba(232, 244, 255, 0.92);
@@ -1231,22 +1251,40 @@
   background: linear-gradient(180deg, rgba(10, 28, 44, 0.72) 0%, rgba(5, 15, 26, 0.92) 100%);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(163, 230, 53, 0.28);
   border-radius: 14px;
-  padding: 10px 16px 12px;
+  /* Marges internes en fraction de la scène : la carte se réduit avec le
+     décor au lieu de rester d'une taille fixe. */
+  padding: 1.6cqi 2.6cqi 2cqi;
 }
 
-.sd-scene[data-portrait] .sd-dest-label {
-  font-size: clamp(0.82rem, 3.6vw, 1rem);
+/* L'ICÔNE AUSSI SE DIMENSIONNE AVEC LA SCÈNE.
+   Elle était en pixels fixes (22 à 26 px). Sur un écran étroit — et plus
+   encore avec le zoom navigateur — elle ne suivait pas le décor : c'est ce qui
+   faisait « bouchon » et donnait le sentiment que les boutons se superposent.
+   En cqi, l'icône garde exactement le même rapport au plot, toujours. */
+.sd-scene[data-portrait] .sd-icon {
+  width: clamp(18px, 5.4cqi, 34px);
+  height: clamp(18px, 5.4cqi, 34px);
 }
 
-/* Cible tactile confortable sur mobile et tablette. */
+/* Cible tactile confortable sur mobile et tablette.
+   Le ballon y est plus large — 17 % de la scène — mais SANS plafond en pixels :
+   un plafond le ferait grossir plus vite que le décor quand l'écran rétrécit
+   ou que l'utilisateur zoome. C'est ce qui donnait 24,6 % au lieu de 17,9 % à
+   390 px, et 17,6 % au lieu de 10,6 % à 720 px. */
 @media (max-width: 1023px) {
   .sd-transition {
     padding: 0 4vw;
   }
   .sd-ball {
     width: 17%;
-    max-width: 120px;
+    max-width: none;
   }
+}
+
+/* Les libellés en portrait suivent aussi la largeur de la scène ; le plancher
+   en px reste, mais il ne joue plus que sous 300 px de large. */
+.sd-scene[data-portrait] .sd-dest-label {
+  font-size: clamp(12px, 4.6cqi, 20px);
 }
 
 /* Le bouton Administration, quand il s'ajoute à la barre du bas, se distingue

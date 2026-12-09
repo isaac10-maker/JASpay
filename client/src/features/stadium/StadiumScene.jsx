@@ -88,6 +88,29 @@ function StadiumScene({ camera, simplifie = false, children }) {
   // noir pendant le chargement de l'image.
   const [decorCharge, setDecorCharge] = useState(false);
 
+  /**
+   * FILET DE SÉCURITÉ — le contenu ne doit JAMAIS rester invisible.
+   *
+   * En portrait, il n'y a plus d'image de décor à attendre : le fond est en
+   * CSS. Le contenu attendait donc un `onLoad` qui ne venait jamais, et
+   * restait à `opacity: 0`. Sur un vrai téléphone, cela donnait exactement ce
+   * que le propriétaire a décrit : « l'écran d'accueil avec le fond, mais pas
+   * la configuration, le ballon et les boutons ».
+   *
+   * Deux garanties, indépendantes l'une de l'autre :
+   *   1. en portrait, le contenu est marqué prêt immédiatement ;
+   *   2. dans tous les cas, un délai de 1,2 s le rend visible même si l'image
+   *      échoue, traîne ou si l'évènement `load` n'est jamais reçu.
+   * Le pire résultat possible est un contenu affiché sans décor — jamais une
+   * page vide et muette.
+   */
+  const [delaiEcoule, setDelaiEcoule] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setDelaiEcoule(true), 1200);
+    return () => clearTimeout(t);
+  }, []);
+  const contenuPret = portrait || decorCharge || simplifie || delaiEcoule;
+
   // Le décor est le calque le plus lointain : il suit la caméra à 18 %.
   // Ce décalage reste actif même en mode simplifié : c'est un simple
   // `transform`, pris en charge par le compositeur, donc peu coûteux — et sans
@@ -113,14 +136,19 @@ function StadiumScene({ camera, simplifie = false, children }) {
           Il est TOUJOURS rendu : sans lui, les bandes laissées par le cadrage
           seraient noires. En mode simplifié il perd seulement son flou, qui
           est l'effet le plus coûteux — le simple assombrissement suffit. */}
-      <img
-        className="sd-decor-fond"
-        data-simplifie={simplifie || undefined}
-        src={decorPaysage}
-        alt=""
-        aria-hidden="true"
-        draggable="false"
-      />
+      {/* En portrait il n'y a pas de décor en perspective à combler : ce
+          calque flouté ne servirait à rien et pèserait 240 Ko sur le forfait
+          mobile. Il n'est donc chargé qu'en mode scène. */}
+      {!portrait && (
+        <img
+          className="sd-decor-fond"
+          data-simplifie={simplifie || undefined}
+          src={decorPaysage}
+          alt=""
+          aria-hidden="true"
+          draggable="false"
+        />
+      )}
       {/* EN PORTRAIT, PAS DE DÉCOR EN PERSPECTIVE.
           Le décor est une image en perspective vue de face, dessinée pour un
           écran large. Recadrée sur 550 px de large, elle grossit tellement que
@@ -159,7 +187,7 @@ function StadiumScene({ camera, simplifie = false, children }) {
           vers le bas où se trouve la navigation. */}
       <div className="sd-voile" aria-hidden="true" />
 
-      <div className="sd-contenu" data-pret={decorCharge || simplifie ? 'true' : undefined}>
+      <div className="sd-contenu" data-pret={contenuPret ? 'true' : undefined}>
         {children}
       </div>
     </div>
