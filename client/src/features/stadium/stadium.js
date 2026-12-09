@@ -254,12 +254,11 @@ export function lerp(a, b, t) {
  */
 export function echelleBallon(yPct) {
   const t = clamp((yPct - 42) / 34, 0, 1);
-  // Le ballon mesurait 26 % de la hauteur de scène au premier plan : il
-  // recouvrait les plateformes lointaines et ne passait dans aucun couloir.
-  // Ramené à 0,44 → 0,64, il reste le point focal (il est net, éclairé, seul
-  // objet en mouvement) sans écraser la composition. Mesuré : ~19 % de la
-  // hauteur au premier plan, ~13 % au fond.
-  return lerp(0.44, 0.64, t);
+  // Réduire le ballon au loin était une erreur : il devenait une bille
+  // minuscule et l'on perdait l'objet que l'on suit des yeux. Il garde donc
+  // une taille presque constante ; la profondeur est portée par l'OMBRE au
+  // sol (voir StadiumBall), pas par la taille.
+  return lerp(0.92, 1.06, t);
 }
 
 /**

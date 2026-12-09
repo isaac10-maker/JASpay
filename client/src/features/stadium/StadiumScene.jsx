@@ -20,10 +20,14 @@
  * + media queries).
  */
 
-import { memo, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import decorPaysage from '../../assets/images/stadium/stadium-decor.webp';
 import decorPortrait from '../../assets/images/stadium/stadium-decor-portrait.webp';
 import { decalageParallaxe } from './useStadiumCamera';
+import { DECOR } from './stadium';
+
+const DECOR_LARGEUR = DECOR.width;
+const DECOR_HAUTEUR = DECOR.height;
 
 /**
  * Échelle du décor, calculée pour qu'il ne découvre JAMAIS de vide.
@@ -48,8 +52,37 @@ function echelleDecor(camera, { dx = 0, dy = 0 } = {}) {
   return Math.max(parZoom, parDecalage);
 }
 
+/**
+ * Échelle qui fait COUVRIR l'écran par le décor, sans jamais le rogner sur les
+ * côtés où se trouvent les plateformes.
+ *
+ * Sur un écran plus haut que le décor (16:9 contre 2,19:1), le décor laissait
+ * des bandes en haut et en bas. On l'agrandit donc juste assez pour couvrir la
+ * hauteur, et on recadre sur le TERRAIN : les plots restent alignés sur leurs
+ * socles, et l'on ne perd que du ciel et du premier plan — jamais un plot.
+ */
+function echelleCouverture(scene) {
+  if (!scene || !scene.width || !scene.height) return 1;
+  const ratioDecor = DECOR_LARGEUR / DECOR_HAUTEUR;
+  const ratioScene = scene.width / scene.height;
+  // scene plus haute que le decor -> il faut agrandir
+  return ratioScene < ratioDecor ? ratioDecor / ratioScene : 1;
+}
+
 function StadiumScene({ camera, simplifie = false, children }) {
   const { dx, dy } = decalageParallaxe(camera, 1);
+  // Mesure de la scène : sert à calculer de combien agrandir le décor pour
+  // qu'il couvre l'écran. Recalculé au changement de taille, jamais en boucle.
+  const sceneRef = useRef(null);
+  const [echelleEcran, setEchelleEcran] = useState(1);
+  useEffect(() => {
+    if (typeof window === 'undefined' || !sceneRef.current) return undefined;
+    const mesurer = () => setEchelleEcran(echelleCouverture(sceneRef.current?.getBoundingClientRect()));
+    mesurer();
+    const obs = new ResizeObserver(mesurer);
+    obs.observe(sceneRef.current);
+    return () => obs.disconnect();
+  }, []);
   // Le ballon n'apparaît qu'une fois le décor posé : sinon il flotte sur du
   // noir pendant le chargement de l'image.
   const [decorCharge, setDecorCharge] = useState(false);
@@ -59,11 +92,14 @@ function StadiumScene({ camera, simplifie = false, children }) {
   // `transform`, pris en charge par le compositeur, donc peu coûteux — et sans
   // lui, la caméra ne se lit plus du tout.
   const styleDecor = {
+    // `--sd-echelle-ecran` est exposée au CSS : c'est elle qui comble les
+    // bandes. Le recadrage vertical (54 %) garde le terrain au centre.
+    '--sd-echelle-ecran': echelleEcran,
     transform: `translate3d(${dx * 0.18}%, ${dy * 0.18}%, 0) scale(${echelleDecor(camera, { dx, dy })})`,
   };
 
   return (
-    <div className="sd-scene" data-simplifie={simplifie || undefined}>
+    <div className="sd-scene" data-simplifie={simplifie || undefined} ref={sceneRef}>
       {/* Fond cinéma : la MÊME image, agrandie et floutée, comble les bandes
           laissées par le cadrage. Ce n'est ni du noir, ni une autre image : le
           décor reste visible jusqu'aux bords, la composition garde son

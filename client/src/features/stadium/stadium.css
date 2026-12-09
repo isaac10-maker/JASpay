@@ -30,6 +30,11 @@
 }
 
 .sd-racine {
+  /* Le cadrage du décor ne remplit pas toujours l'écran (un portable 16:9 est
+     plus haut que le décor 2,19:1) : des bandes apparaissaient au-dessus et
+     autour du menu. Plutôt que d'agrandir le décor — ce qui rognerait les
+     plateformes — on pose DERRIÈRE la pelouse assombrie du stade. Les bandes
+     deviennent donc invisibles : on voit le terrain jusqu'aux bords. */
   --sd-vert: #a3e635;       /* vert du logo JASpay */
   --sd-vert-fonce: #65a30d;
   --sd-cyan: #22d3ee;
@@ -39,8 +44,21 @@
   min-height: 100svh;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  background: var(--sd-nuit);
+  /* Le stade est colle en HAUT et la navigation le suit immediatement.
+     Avec `center`, le decor etait centre verticalement et laissait une bande
+     sombre de 96 px au-dessus du stade sur un ecran 1440x900 : c'est la marge
+     noire signalee. Les bandes restantes sont comblees par la pelouse posee
+     en fond ci-dessus. */
+  justify-content: flex-start;
+  /* Repli si l'image n'est pas encore chargee. */
+  background-color: var(--sd-nuit);
+  /* La pelouse couvre TOUT le cadre, y compris les bandes que le rapport
+     d'image du décor laisse sur un écran 16:9 : on voit donc le terrain
+     jusqu'aux bords de l'écran, sans marge noire. */
+  background-image: url('../../assets/images/stadium/stadium-fond-pages.webp');
+  background-size: cover;
+  background-position: center 62%;
+  background-repeat: no-repeat;
   overflow: hidden;
   isolation: isolate;
 }
@@ -95,6 +113,11 @@
 }
 
 .sd-decor {
+  /* Agrandissement calcule pour couvrir la hauteur de l'ecran (voir
+     echelleCouverture dans StadiumScene). Le recadrage se fait vers le bas :
+     on rogne le ciel, jamais le terrain. */
+  transform-origin: 50% 54%;
+  scale: var(--sd-echelle-ecran, 1);
   position: absolute;
   inset: 0;
   width: 100%;
@@ -390,8 +413,11 @@
 .sd-ball {
   position: absolute;
   /* Le point (x, y) est le point de CONTACT du ballon avec le sol. */
-  width: 14%;
-  max-width: 200px;
+  /* 10 % et non 14 % : à 14 % le ballon mesurait 185 px de large, soit plus
+     que la plateforme « Dépôt » entière qu'il venait chevaucher. Il avait
+     donc l'air de « caler » sur chaque plot au lieu de passer devant. */
+  width: 10%;
+  max-width: 150px;
   transform: translate(-50%, -100%) scale(var(--sd-ball-scale, 1));
   transform-origin: 50% 100%;
   will-change: transform, left, top;
