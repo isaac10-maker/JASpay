@@ -100,34 +100,40 @@
 
 @layer components {
   /* Panneau glassmorphism — fonds semi-transparents, légèrement floutés */
+  /* Panneau : nuit du stade, filet cyan tres discret. L'ancien blanc/10
+     delavait les contenus sur le decor nocturne et jurait avec la scene. */
   .glass-panel {
-    @apply bg-white/10 backdrop-blur-md border border-white/20 rounded-xl shadow-sm;
+    @apply rounded-stadium-lg border border-stadium-cyan/15 bg-stadium-nuit2/85 backdrop-blur-md;
+    box-shadow: 0 24px 64px -16px rgba(0, 0, 0, 0.75);
   }
 
   .glass-panel-hover {
-    @apply bg-white/15 backdrop-blur-md border border-white/30 rounded-xl shadow-sm;
-    transition: all 0.3s ease;
+    @apply rounded-stadium-lg border border-stadium-cyan/15 bg-stadium-nuit2/85 backdrop-blur-md;
+    transition: border-color 0.2s ease, transform 0.2s ease, background-color 0.2s ease;
   }
 
+  /* Survol : on eclaire le filet, on ne change pas la teinte du panneau.
+     Un deplacement de 2 px suffit a dire « ceci est cliquable ». */
   .glass-panel-hover:hover {
-    @apply bg-white/20 border-white/40;
+    @apply border-stadium-cyan/45 bg-stadium-nuit3/90;
     transform: translateY(-2px);
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
   }
 
   /* Bouton principal — bleu électrique modéré */
+  /* Bouton principal — le vert du stade. C'est l'action attendue de l'ecran,
+     et la meme couleur que le halo des plateformes sur la pelouse. */
   .btn-primary {
-    @apply px-6 py-3 bg-electric-500 text-white rounded-lg font-medium hover:bg-electric-400 transition-colors focus:outline-none focus:ring-2 focus:ring-electric-500 focus:ring-offset-2 disabled:opacity-60 disabled:cursor-not-allowed;
-    box-shadow: 0 4px 14px rgba(14, 165, 233, 0.3);
+    @apply rounded-stadium bg-stadium-vert px-6 py-3 font-medium text-stadium-nuit transition-colors hover:bg-stadium-vert/90 focus:outline-none focus:ring-2 focus:ring-stadium-vert focus:ring-offset-2 focus:ring-offset-stadium-nuit disabled:cursor-not-allowed disabled:opacity-60;
+    box-shadow: 0 8px 24px -10px rgba(163, 230, 53, 0.55);
   }
 
   .btn-primary:hover {
-    box-shadow: 0 6px 20px rgba(14, 165, 233, 0.5);
+    box-shadow: 0 10px 28px -10px rgba(163, 230, 53, 0.7);
   }
 
   /* Bouton secondaire — bordure fine lumineuse */
   .btn-secondary {
-    @apply px-6 py-3 bg-transparent text-white border border-white/30 rounded-lg font-medium hover:bg-white/10 transition-colors focus:outline-none focus:ring-2 focus:ring-electric-500 focus:ring-offset-2 disabled:opacity-60 disabled:cursor-not-allowed;
+    @apply rounded-stadium border border-stadium-cyan/30 bg-white/5 px-6 py-3 font-medium text-stadium-brume transition-colors hover:border-stadium-cyan/60 hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-stadium-cyan focus:ring-offset-2 focus:ring-offset-stadium-nuit disabled:cursor-not-allowed disabled:opacity-60;
   }
 
   /* Bouton succès — vert validé */
@@ -144,12 +150,12 @@
 
   /* Champ de saisie — fond sombre, bordure électrique */
   .input-field {
-    @apply w-full px-4 py-3 bg-white/10 border border-white/20 rounded-lg text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-electric-500 focus:border-transparent transition-all;
+    @apply w-full px-4 py-3 bg-white/10 border border-white/20 rounded-lg text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-stadium-cyan focus:border-transparent transition-all;
   }
 
   /* Champ de saisie sombre — pour les formulaires sur fond bleu nuit */
   .input-field-dark {
-    @apply w-full px-4 py-3 bg-space-800 border border-white/20 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-electric-500 focus:border-transparent transition-all;
+    @apply w-full px-4 py-3 bg-stadium-nuit/70 border border-white/20 rounded-lg text-stadium-brume placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-stadium-cyan focus:border-transparent transition-all;
   }
 
   .input-field-dark::placeholder {
@@ -158,7 +164,7 @@
 
   /* Champ de saisie standard — fond sombre sur pages claires */
   .input-field {
-    @apply w-full px-4 py-3 bg-white/10 border border-white/20 rounded-lg text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-electric-500 focus:border-transparent transition-all;
+    @apply w-full px-4 py-3 bg-white/10 border border-white/20 rounded-lg text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-stadium-cyan focus:border-transparent transition-all;
   }
 
   .input-field::placeholder {
@@ -252,7 +258,7 @@
   }
 
   .nav-tab-active {
-    @apply bg-white/10 text-white border border-electric-500/50 shadow-[0_0_15px_rgba(14,165,233,0.2)];
+    @apply bg-stadium-cyan/10 text-stadium-cyan border border-stadium-cyan/50 shadow-[0_0_15px_rgba(34,211,238,0.2)];
   }
 
   .nav-tab:hover:not(.nav-tab-active) {
@@ -273,7 +279,7 @@
   }
 
   .badge-info {
-    @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border border-electric-200/50 bg-electric-500/10 text-electric-400;
+    @apply inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border border-stadium-cyan/40 bg-stadium-cyan/10 text-stadium-cyan;
   }
 
   /* Texte secondaire */
@@ -360,7 +366,7 @@
 input:focus-visible,
 button:focus-visible,
 a:focus-visible {
-  @apply outline-none ring-2 ring-electric-500 ring-offset-2 ring-offset-space-900;
+  @apply outline-none ring-2 ring-stadium-cyan ring-offset-2 ring-offset-stadium-nuit;
 }
 
 /* Réduction des mouvements pour l'accessibilité */

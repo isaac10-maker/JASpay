@@ -58,7 +58,7 @@ export default function PageShell({ children, maxWidth = 'max-w-7xl' }) {
       <nav className="sticky top-0 z-50">
         {/* Bandeau défilant : messages définis par l'admin, sinon messages du jour */}
         <MenuMarquee />
-        <div className="bg-space-900/80 backdrop-blur-md border-b border-white/10">
+        <div className="border-b border-stadium-cyan/15 bg-stadium-nuit/85 backdrop-blur-md">
           <div className={`${maxWidth} mx-auto px-4 sm:px-6 lg:px-8`}>
             <div className="flex items-center justify-between h-16 gap-3">
               {/* Logo officiel : icône fournie (jaspay-logo-icon.png, 64x35),
@@ -71,7 +71,7 @@ export default function PageShell({ children, maxWidth = 'max-w-7xl' }) {
                 <img
                   src={jaspayWordmark}
                   alt="JASpay"
-                  className="hidden sm:block h-7 w-auto drop-shadow-[0_0_14px_rgba(14,165,233,0.35)]"
+                  className="hidden sm:block h-7 w-auto drop-shadow-[0_0_14px_rgba(34,211,238,0.45)]"
                   width="1290"
                   height="200"
                   decoding="async"
@@ -108,8 +108,8 @@ export default function PageShell({ children, maxWidth = 'max-w-7xl' }) {
                     className={({ isActive }) =>
                       `text-sm font-medium px-3.5 py-2.5 rounded-lg transition-all duration-200 ${
                         isActive
-                          ? 'text-electric-400 bg-white/10 border border-electric-500/30 shadow-[0_0_15px_rgba(14,165,233,0.2)]'
-                          : 'text-white/60 border border-transparent hover:text-electric-400 hover:bg-white/5'
+                          ? 'border border-stadium-cyan/40 bg-stadium-cyan/10 text-stadium-cyan shadow-[0_0_15px_rgba(34,211,238,0.25)]'
+                          : 'border border-transparent text-stadium-cendre hover:bg-white/5 hover:text-stadium-brume'
                       }`
                     }
                   >
@@ -119,7 +119,7 @@ export default function PageShell({ children, maxWidth = 'max-w-7xl' }) {
                 {isAdminOrAgent && (
                   <NavLink
                     to="/admin"
-                    className="text-sm font-medium px-3.5 py-2.5 rounded-lg text-electric-400 bg-white/10 border border-electric-500/30 shadow-[0_0_15px_rgba(14,165,233,0.2)]"
+                    className="rounded-lg border border-stadium-vert/40 bg-stadium-vert/10 px-3.5 py-2.5 text-sm font-medium text-stadium-vert"
                   >
                     Administration
                   </NavLink>
@@ -129,7 +129,7 @@ export default function PageShell({ children, maxWidth = 'max-w-7xl' }) {
               {/* Bloc utilisateur + menu mobile */}
               <div className="flex items-center gap-3 shrink-0">
                 <div className="hidden md:flex flex-col items-end">
-                  <p className="text-sm font-medium text-white max-w-[14rem] truncate">{user?.email}</p>
+                  <p className="max-w-[14rem] truncate text-sm font-medium text-stadium-brume">{user?.email}</p>
                 </div>
                 <button
                   onClick={signOut}
@@ -142,7 +142,7 @@ export default function PageShell({ children, maxWidth = 'max-w-7xl' }) {
                   onClick={() => setMenuOpen((v) => !v)}
                   aria-expanded={menuOpen}
                   aria-label={menuOpen ? 'Fermer le menu' : 'Ouvrir le menu'}
-                  className="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-lg text-white/70 hover:text-electric-400 hover:bg-white/10 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-electric-400"
+                  className="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-lg text-stadium-cendre transition-colors hover:bg-white/10 hover:text-stadium-brume focus:outline-none focus-visible:ring-2 focus-visible:ring-stadium-cyan"
                 >
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
                     {menuOpen ? (
@@ -159,7 +159,7 @@ export default function PageShell({ children, maxWidth = 'max-w-7xl' }) {
 
         {/* Panneau mobile */}
         {menuOpen && (
-          <div className="md:hidden bg-space-900/95 backdrop-blur-md border-b border-white/10">
+          <div className="border-b border-stadium-cyan/15 bg-stadium-nuit/95 backdrop-blur-md md:hidden">
             <div className="px-4 sm:px-6 py-3 space-y-1">
               {links.map((link) => (
                 <NavLink
@@ -170,8 +170,8 @@ export default function PageShell({ children, maxWidth = 'max-w-7xl' }) {
                   className={({ isActive }) =>
                     `block text-sm font-medium rounded-lg px-4 py-3 transition-colors ${
                       isActive
-                        ? 'text-electric-400 bg-white/10 border border-electric-500/30'
-                        : 'text-white/60 hover:text-electric-400 hover:bg-white/5'
+                        ? 'border border-stadium-cyan/40 bg-stadium-cyan/10 text-stadium-cyan'
+                        : 'text-stadium-cendre hover:bg-white/5 hover:text-stadium-brume'
                     }`
                   }
                 >
@@ -182,13 +182,13 @@ export default function PageShell({ children, maxWidth = 'max-w-7xl' }) {
                 <NavLink
                   to="/admin"
                   onClick={() => setMenuOpen(false)}
-                  className="block text-sm font-medium rounded-lg px-4 py-3 text-electric-400 bg-white/10 border border-electric-500/30"
+                  className="block rounded-lg border border-stadium-vert/40 bg-stadium-vert/10 px-4 py-3 text-sm font-medium text-stadium-vert"
                 >
                   Administration
                 </NavLink>
               )}
               <div className="pt-2 mt-2 border-t border-white/10">
-                <p className="px-4 py-2 text-xs text-white/40 truncate">{user?.email}</p>
+                <p className="truncate px-4 py-2 text-xs text-stadium-cendre">{user?.email}</p>
                 <button
                   onClick={() => {
                     setMenuOpen(false);

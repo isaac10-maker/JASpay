@@ -97,7 +97,7 @@ export const DESTINATIONS = [
   {
     id: 'compte',
     label: 'Mon compte',
-    route: '/dashboard',
+    route: '/saved-numbers',
     icon: 'user',
     z: 0.76,
     x: 79.5,

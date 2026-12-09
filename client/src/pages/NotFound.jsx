@@ -47,10 +47,10 @@ export default function NotFound() {
             Retour à l&apos;accueil
           </Link>
           <Link
-            to="/dashboard"
+            to="/saved-numbers"
             className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl border border-white/15 text-white/80 hover:text-white hover:bg-white/10 transition-colors"
           >
-            Mon tableau de bord
+            Mes numéros
           </Link>
         </div>
       </div>
