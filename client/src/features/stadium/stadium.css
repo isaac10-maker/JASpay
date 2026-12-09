@@ -210,6 +210,93 @@
   filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.8));
 }
 
+/* ---------------------------------------------------------------------------
+   ZOOM D'OUVERTURE
+   ---------------------------------------------------------------------------
+   À l'arrivée du ballon, l'icône de la plateforme choisie est l'origine d'un
+   zoom qui emplit l'écran : on a l'impression d'ENTRER dans le portefeuille,
+   dans l'historique, dans le profil. La page réelle s'ouvre alors.
+
+   Pourquoi une capture de l'icône plutôt qu'un déplacement du bouton :
+   le bouton est un enfant de la scène, elle-même rognée par `overflow: hidden`
+   et mise à l'échelle par la caméra. Une icône agrandie sur place serait
+   coupée par ce rognage. On clone donc l'icône dans un calque posé sur toute
+   la page, puis on le fait grandir : aucun rognage, aucun conflit avec la
+   caméra, et le trajet du ballon n'est pas perturbé.
+   --------------------------------------------------------------------------- */
+
+.sd-voile-zoom {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  background: rgba(5, 11, 24, 0.72);
+  backdrop-filter: blur(3px);
+  animation: sd-voile-apparait 220ms ease-out both;
+  pointer-events: all;
+}
+
+.sd-zoom-icone {
+  /* Taille finale : l'icône dépasse largement l'écran, ce qui donne la
+     sensation de la traverser plutôt que de la regarder grossir. */
+  width: 8rem;
+  height: 8rem;
+  color: var(--sd-vert, #a3e635);
+  filter: drop-shadow(0 0 42px rgba(163, 230, 53, 0.55));
+  transform-origin: center;
+  animation: sd-zoom-entree 640ms cubic-bezier(0.62, 0, 0.9, 0.42) forwards;
+  will-change: transform, opacity;
+}
+
+.sd-zoom-icone .sd-icon {
+  width: 100%;
+  height: 100%;
+  stroke-width: 1.35;
+}
+
+.sd-zoom-nom {
+  position: absolute;
+  left: 50%;
+  bottom: 18%;
+  transform: translateX(-50%);
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-size: 0.95rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(232, 244, 255, 0.9);
+  animation: sd-nom-apparait 420ms ease-out both;
+}
+
+@keyframes sd-voile-apparait {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* L'échelle finale est calculée pour couvrir l'écran depuis 8 rem : à
+   ×26, l'icône dépasse 2000 px, donc bien au-delà de n'importe quelle
+   largeur. Le liseré s'efface en fin de course pour laisser place à la page. */
+@keyframes sd-zoom-entree {
+  0%   { transform: scale(1);   opacity: 0.9; }
+  35%  { transform: scale(3.4); opacity: 1; }
+  100% { transform: scale(26);  opacity: 1; }
+}
+
+@keyframes sd-nom-apparait {
+  from { opacity: 0; transform: translate(-50%, 8px); }
+  to   { opacity: 1; transform: translate(-50%, 0); }
+}
+
+/* Mouvement réduit : un simple fondu au vert, sans agrandissement. Aucune
+   information n'est perdue, l'utilisateur voit simplement moins de mouvement. */
+.sd-racine[data-mouvement-reduit] .sd-zoom-icone {
+  animation: sd-fondu-vert 220ms ease-out both;
+}
+@keyframes sd-fondu-vert {
+  from { opacity: 0; transform: scale(1); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
 .sd-icon {
   width: 26px;
   height: 26px;
@@ -289,13 +376,24 @@
 
 /* --- 4. Le ballon ------------------------------------------------------- */
 
+/* Le ballon se lit en VOLUME, pas comme une vignette collée sur l'image.
+   Trois éléments concourent à cette lecture :
+     - une ombre portée au SOL, décalée vers la gauche et écrasée en ellipse :
+       c'est elle qui dit à quelle hauteur le ballon se trouve ;
+     - un contact sombre juste sous la balle, qui l'ancre (sans lui, le ballon
+       paraît flotter au-dessus de l'herbe) ;
+     - la rotation de l'image, proportionnelle à la distance parcourue.
+   L'ombre s'écarte et pâlit quand le ballon est loin, se resserre et fonce
+   quand il approche : c'est le seul indice de profondeur dont on dispose sur
+   un décor plat, il est donc traité avec soin. */
+
 .sd-ball {
   position: absolute;
   /* Le point (x, y) est le point de CONTACT du ballon avec le sol. */
   width: 14%;
   max-width: 200px;
-  transform: translate(-50%, -96%) scale(var(--sd-ball-scale, 1));
-  transform-origin: 50% 96%;
+  transform: translate(-50%, -100%) scale(var(--sd-ball-scale, 1));
+  transform-origin: 50% 100%;
   will-change: transform, left, top;
   z-index: 1;            /* sous les libellés : il ne les masque jamais */
   pointer-events: none;
@@ -306,23 +404,50 @@
   width: 100%;
   height: auto;
   transform: rotate(var(--sd-ball-rotation, 0deg));
-  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.45));
+  /* Double ombre portée : une courte et dense (contact), une longue et diffuse
+     (volume). Une seule aurait donné un aspect découpé. */
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55))
+          drop-shadow(0 14px 22px rgba(0, 0, 0, 0.45));
   user-select: none;
   -webkit-user-drag: none;
 }
 
-/* Ombre séparée : elle reste plaquée sur l'herbe et ne tourne pas avec le
-   ballon. Sans elle, le ballon semble flotter. */
+/* Ombre au sol : elle reste plaquée sur l'herbe et ne tourne pas avec le
+   ballon. Opacité et largeur sont pilotées depuis le composant, en fonction de
+   la profondeur et de l'altitude du ballon. */
 .sd-ball-shadow {
   position: absolute;
   left: 50%;
-  bottom: 1%;
-  width: 70%;
-  height: 14%;
+  bottom: -2%;
+  width: calc(78% * var(--sd-ombre-largeur, 1));
+  height: 16%;
   transform: translateX(-50%);
   border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0) 72%);
-  filter: blur(2px);
+  background: radial-gradient(ellipse at center,
+    rgba(0, 0, 0, calc(0.62 * var(--sd-ombre-opacite, 1))) 0%,
+    rgba(0, 0, 0, calc(0.28 * var(--sd-ombre-opacite, 1))) 45%,
+    rgba(0, 0, 0, 0) 74%);
+  filter: blur(3px);
+  z-index: -1;
+}
+
+/* Le ballon soulève un peu de lumière en roulant : une traînée très discrète,
+   pas un effet. Elle n'apparaît que pendant le déplacement. */
+.sd-ball-trainee {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 92%;
+  height: 22%;
+  transform: translate(-50%, 40%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center,
+    rgba(163, 230, 53, 0.35) 0%, rgba(163, 230, 53, 0) 70%);
+  /* Opacité pilotée depuis le composant : le CSS n'a pas d'expression
+     conditionnelle, et `sin()` n'est pas disponible partout. */
+  opacity: var(--sd-trainee, 0);
+  pointer-events: none;
+  z-index: -1;
 }
 
 /* --- 5. Panneaux d'interface ------------------------------------------- */

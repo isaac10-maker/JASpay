@@ -55,7 +55,7 @@ export const DESTINATIONS = [
     x: 50.4,
     y: 61.4,
     scale: 1,
-    arret: { x: 41, y: 70.5 },
+    arret: { x: 41.6, y: 78.5 },
     description: "Vue d'ensemble du stade",
   },
   {
@@ -67,7 +67,7 @@ export const DESTINATIONS = [
     x: 24.3,
     y: 54.7,
     scale: 0.95,
-    arret: { x: 14.5, y: 61.5 },
+    arret: { x: 16, y: 68 },
     description: 'Créditer un compte bookmaker',
   },
   {
@@ -79,7 +79,7 @@ export const DESTINATIONS = [
     x: 38.6,
     y: 44.0,
     scale: 0.78,
-    arret: { x: 48.5, y: 51 },
+    arret: { x: 32.5, y: 55.5 },
     description: 'Suivre toutes les demandes',
   },
   {
@@ -91,7 +91,7 @@ export const DESTINATIONS = [
     x: 65.9,
     y: 44.6,
     scale: 0.78,
-    arret: { x: 56.5, y: 51.5 },
+    arret: { x: 68, y: 55.5 },
     description: 'Récupérer ses gains',
   },
   {
@@ -103,7 +103,7 @@ export const DESTINATIONS = [
     x: 79.5,
     y: 53.7,
     scale: 0.95,
-    arret: { x: 69, y: 71 },
+    arret: { x: 87, y: 68 },
     description: 'Profil, numéros et sécurité',
   },
 ];
@@ -143,12 +143,59 @@ export const PORTRAIT_LAYOUT = {
   // `arret` est calculé, pas estimé : on cherche le point le plus proche de la
   // plateforme où le disque du ballon (18,5 % de la largeur × 9,7 % de la
   // hauteur en portrait) ne recouvre AUCUN libellé. Vérifié par mesure.
-  transactions: { x: 31, y: 45, arret: { x: 40.5, y: 55 } },
+  // L'arrêt doit être LIBRE : il était à (40,5 ; 55), soit à l'intérieur de
+  // la boîte d'« Accueil » (x 28,5-50 / y 52,7-59,6). Le ballon démarrait donc
+  // dans un obstacle et le trajet ne pouvait pas être tracé. Ramené sous sa
+  // propre plateforme, dans le couloir libre à gauche d'« Accueil ».
+  transactions: { x: 31, y: 45, arret: { x: 40.5, y: 50 } },
   retrait:      { x: 71, y: 45, arret: { x: 71, y: 64 } },
   depot:        { x: 20, y: 54, arret: { x: 20, y: 64 } },
   compte:       { x: 80, y: 54, arret: { x: 80, y: 64 } },
-  accueil:      { x: 50, y: 63, arret: { x: 50, y: 73 } },
+  accueil:      { x: 50, y: 63, arret: { x: 44, y: 76 } },
 };
+
+
+/**
+ * SURFACES RÉELLEMENT OCCUPÉES PAR LES PLATEFORMES.
+ *
+ * Mesurées dans le navigateur (Playwright), en pourcentage de la scène, sur
+ * `getBoundingClientRect()` de la face de chaque bouton — donc la vraie
+ * surface à l'écran, après mise à l'échelle de la perspective. Ce ne sont pas
+ * des estimations : c'est ce que l'œil voit, et donc ce que le ballon doit
+ * contourner.
+ *
+ *   paysage  (1440 × 900)         portrait (390 × 844)
+ *   Accueil     47,1 / 52,1       39,2 / 56,1
+ *   Dépôt       21,0 / 45,8        9,2 / 47,4
+ *   Transactions 34,9 / 36,7      20,0 / 39,4
+ *   Retrait     62,6 / 37,3       60,2 / 39,4
+ *   Mon compte  75,1 / 44,8       66,9 / 47,4
+ *
+ * `w` / `h` sont les dimensions de la face. Le SOCLE du plot descend plus bas
+ * que la face : `h` est donc majorée, sinon le ballon raserait le pied de la
+ * plateforme en ayant l'air de rouler dessus.
+ */
+export const PLATEFORMES = {
+  paysage: {
+    accueil:      { x: 47.1, y: 52.1, w: 6.7, h: 11.0 },
+    depot:        { x: 21.0, y: 45.8, w: 6.7, h: 10.4 },
+    transactions: { x: 34.9, y: 36.7, w: 7.5, h: 8.6 },
+    retrait:      { x: 62.6, y: 37.3, w: 6.7, h: 8.6 },
+    compte:       { x: 75.1, y: 44.8, w: 8.9, h: 10.4 },
+  },
+  portrait: {
+    accueil:      { x: 39.2, y: 56.1, w: 21.5, h: 7.6 },
+    depot:        { x: 9.2, y: 47.4, w: 21.5, h: 7.2 },
+    transactions: { x: 20.0, y: 39.4, w: 22.1, h: 6.0 },
+    retrait:      { x: 60.2, y: 39.4, w: 21.5, h: 6.0 },
+    compte:       { x: 66.9, y: 47.4, w: 26.2, h: 7.2 },
+  },
+};
+
+/** Table de surfaces correspondant au cadrage courant. */
+export function plateformes(portrait) {
+  return portrait ? PLATEFORMES.portrait : PLATEFORMES.paysage;
+}
 
 /**
  * Durées du déplacement, en millisecondes.
@@ -200,34 +247,6 @@ export function lerp(a, b, t) {
 }
 
 /**
- * Point de la trajectoire du ballon à l'instant `t` (0 → 1).
- *
- * Le ballon ne va pas en ligne droite : il décrit un arc qui s'éloigne
- * légèrement de l'axe direct. Sur un terrain vu en perspective, une trajectoire
- * rectiligne donnerait l'impression d'un glissement d'image ; l'arc, lui, se
- * lit comme un roulé.
- *
- * @param {{x:number,y:number}} depart
- * @param {{x:number,y:number}} arrivee
- * @param {number} t progression temporelle brute (0 → 1)
- * @param {number} courbure amplitude de l'arc, en % de la scène
- */
-export function pointTrajectoire(depart, arrivee, t, courbure = 3.2) {
-  const e = easeInOutCubic(clamp(t, 0, 1));
-  const x = lerp(depart.x, arrivee.x, e);
-  const y = lerp(depart.y, arrivee.y, e);
-  // Arc perpendiculaire à la trajectoire, nul aux deux extrémités.
-  const dx = arrivee.x - depart.x;
-  const dy = arrivee.y - depart.y;
-  const norme = Math.hypot(dx, dy) || 1;
-  const ampl = Math.sin(Math.PI * e) * courbure;
-  return {
-    x: x + (-dy / norme) * ampl,
-    y: y + (dx / norme) * ampl,
-  };
-}
-
-/**
  * Échelle du ballon selon sa position verticale.
  * Plus il est haut dans l'image (loin), plus il est petit. Les bornes
  * (40 % → 80 % de la hauteur) correspondent à l'étendue réelle du terrain
@@ -235,9 +254,12 @@ export function pointTrajectoire(depart, arrivee, t, courbure = 3.2) {
  */
 export function echelleBallon(yPct) {
   const t = clamp((yPct - 42) / 34, 0, 1);
-  // Plafond à 0,86 : au-delà, le ballon au premier plan masquait les
-  // plateformes voisines et leurs libellés.
-  return lerp(0.62, 0.86, t);
+  // Le ballon mesurait 26 % de la hauteur de scène au premier plan : il
+  // recouvrait les plateformes lointaines et ne passait dans aucun couloir.
+  // Ramené à 0,44 → 0,64, il reste le point focal (il est net, éclairé, seul
+  // objet en mouvement) sans écraser la composition. Mesuré : ~19 % de la
+  // hauteur au premier plan, ~13 % au fond.
+  return lerp(0.44, 0.64, t);
 }
 
 /**

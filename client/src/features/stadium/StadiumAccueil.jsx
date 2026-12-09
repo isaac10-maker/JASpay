@@ -38,6 +38,7 @@ import StadiumScene from './StadiumScene';
 import StadiumTransition from './StadiumTransition';
 import StadiumNavigation from './StadiumNavigation';
 import StadiumHud from './StadiumHud';
+import StadiumZoom from './StadiumZoom';
 import { destinationsAffichees, usePortrait, useStadiumCamera } from './useStadiumCamera';
 import { DESTINATIONS, TIMING, trouverDestination } from './stadium';
 import './stadium.css';
@@ -50,6 +51,8 @@ export default function StadiumAccueil() {
   const [enMouvement, setEnMouvement] = useState(false);
 
   const [reduireMouvement, setReduireMouvement] = useState(false);
+  // Destination dont l'icône est en cours de zoom d'ouverture (null = aucun).
+  const [zoom, setZoom] = useState(null);
   const [simplifie, setSimplifie] = useState(false);
 
   const portrait = usePortrait();
@@ -124,8 +127,11 @@ export default function StadiumAccueil() {
       const lance = allerVers(id, () => {
         if (!monteRef.current) return;
         setDestinationCourante(id);
-        // L'ARRIVÉE EST LA NAVIGATION.
-        navigate(destination.route);
+        // L'ARRIVÉE DÉCLENCHE L'ENTRÉE, ET L'ENTRÉE EST LA NAVIGATION.
+        // L'icône de la plateforme grandit jusqu'à emplir l'écran, puis la
+        // route réelle s'ouvre (voir StadiumZoom). Naviguer ici, tout de
+        // suite, ferait disparaître la scène au milieu du mouvement.
+        setZoom(destination);
       });
 
       if (!lance) {
@@ -138,7 +144,7 @@ export default function StadiumAccueil() {
       if (ouvertureRef.current) clearTimeout(ouvertureRef.current);
       ouvertureRef.current = setTimeout(() => {
         if (monteRef.current) setEnMouvement(false);
-      }, TIMING.open + 900);
+      }, TIMING.open + 1600);
     },
     [allerVers, enMouvement, destinationCourante, navigate]
   );
@@ -184,6 +190,20 @@ export default function StadiumAccueil() {
             : `Destination : ${destinationCouranteObj?.label || 'Accueil'}`}
         </div>
       </StadiumScene>
+
+      {/* Entrée dans la page : l'icône de la plateforme emplit l'écran, puis
+          `onTermine` ouvre la route réelle. Aucun blocage possible : le
+          composant navigue lui-même si l'animation ne se déclenche pas. */}
+      {zoom && (
+        <StadiumZoom
+          destination={zoom}
+          reduireMouvement={animationReduite}
+          onTermine={() => {
+            if (!monteRef.current) return;
+            navigate(zoom.route);
+          }}
+        />
+      )}
 
       <StadiumNavigation
         destinationCourante={destinationCourante}

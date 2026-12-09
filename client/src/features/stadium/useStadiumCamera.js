@@ -38,12 +38,11 @@ import {
   BALL_HOME,
   BALL_HOME_PORTRAIT,
   PORTRAIT_LAYOUT,
-  TIMING,
   easeInOutCubic,
   easeOutCubic,
-  pointTrajectoire,
   trouverDestination,
 } from './stadium';
+import { dureeRoule, positionSurRoute, route as construireRouteNommee } from './stadiumRoutes';
 
 /**
  * `true` quand le rendu est en portrait (même point de rupture que le CSS :
@@ -111,6 +110,10 @@ export function useStadiumCamera({ reduireMouvement = false, portrait = false } 
     // -1 : aucune animation. Sinon 0 → 1.
     progression: 0,
     destinationId: null,
+    // Destination d'OU l'on part : une route dépend de la paire, pas seulement
+    // de l'arrivée. Sans cette information, le ballon ne saurait pas quel
+    // couloir emprunter pour contourner les plots.
+    origineId: 'accueil',
     arrivee: false,
   });
 
@@ -153,6 +156,18 @@ export function useStadiumCamera({ reduireMouvement = false, portrait = false } 
       const camDepart = { ...etatRef.current.camera };
       const camArrivee = cameraPour(destination);
 
+      // Route nommée : elle passe par les couloirs prévus pour cette paire de
+      // destinations. Si le ballon a été interrompu en chemin, on garde son
+      // origine réelle quand elle est connue, sinon on repart de « accueil ».
+      const origine = etatRef.current.origineId || 'accueil';
+      const chemin = construireRouteNommee(depart, arrivee, origine, id, portrait);
+
+      // La durée suit la LONGUEUR du chemin : un détour (par exemple
+      // « Transactions » → « Retrait », qui contourne « Accueil ») ne doit pas
+      // durer deux fois plus longtemps qu'un trajet direct. Bornée entre
+      // 1 500 et 2 500 ms, elle reste dans la fourchette du cahier des charges.
+      const duree = dureeRoule(chemin.longueur);
+
       // Mouvement réduit : on va droit au but, sans trajet ni zoom animé.
       if (reduireMouvement) {
         setEtat({
@@ -160,6 +175,7 @@ export function useStadiumCamera({ reduireMouvement = false, portrait = false } 
           camera: camArrivee,
           progression: 1,
           destinationId: id,
+          origineId: id,
           arrivee: true,
         });
         if (auTerme) auTerme(id);
@@ -169,10 +185,11 @@ export function useStadiumCamera({ reduireMouvement = false, portrait = false } 
       const debut = performance.now();
 
       const image = (maintenant) => {
-        const brut = Math.min((maintenant - debut) / TIMING.ball, 1);
+        const brut = Math.min((maintenant - debut) / duree, 1);
 
-        const point = pointTrajectoire(depart, arrivee, brut);
-        const camT = easeInOutCubic(Math.min((maintenant - debut) / TIMING.camera, 1));
+        const point = positionSurRoute(chemin, brut);
+        // La caméra suit avec une inertie légèrement plus longue que le ballon.
+        const camT = easeInOutCubic(Math.min((maintenant - debut) / (duree * 1.05), 1));
 
         setEtat({
           ballon: point,
@@ -183,6 +200,7 @@ export function useStadiumCamera({ reduireMouvement = false, portrait = false } 
           },
           progression: brut,
           destinationId: id,
+          origineId: id,
           // L'arrêt est déclaré un peu avant la fin du trajet (easeOutCubic) :
           // le ballon ralentit, puis s'immobilise sans à-coup.
           arrivee: brut >= 0.92,
@@ -210,6 +228,7 @@ export function useStadiumCamera({ reduireMouvement = false, portrait = false } 
       camera: { ...CAMERA_REPOS },
       progression: 0,
       destinationId: null,
+      origineId: 'accueil',
       arrivee: false,
     });
   }, [annuler, portrait]);
