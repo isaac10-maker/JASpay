@@ -598,3 +598,29 @@ a:focus-visible {
     flex-wrap: wrap;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   FOND COMMUN DES PAGES RÉELLES — la pelouse du stade, sans les plots
+   ---------------------------------------------------------------------------
+   Posé une seule fois dans <PageShell>, donc présent sur Dépôt, Retrait,
+   Transactions, Mes numéros, et sur toutes les pages qui partagent ce
+   squelette. Il reste DERRIÈRE tout le contenu (`z-index: 0` et `isolation`
+   sur le parent), n'intercepte aucun clic et ne défile pas avec la page : on
+   garde la sensation d'être dans le stade, pas sur un fond qui glisse.
+   L'assombrissement est fait dans l'image elle-même, pas en CSS : un voile
+   ajouté ici aurait terni aussi le contenu.
+   --------------------------------------------------------------------------- */
+.page-shell-fond {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.page-shell-fond img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 62%;
+  display: block;
+}

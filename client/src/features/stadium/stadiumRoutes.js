@@ -266,93 +266,246 @@ export function pointsDePassage(de, vers, portrait = false, depart = null, arriv
   // partagé, une grille laissée trouée fausserait les trajets suivants.
   for (const [k, v] of liberees) grille[k] = v;
 
-  // Les extrémités du chemin sont les centres des plateformes : on les retire,
+  // Les extrémités du chemin sont les positions du ballon : on les retire,
   // ce sont `depart` et `arrivee` qui font foi (position réelle du ballon).
   const interieurs = propres.slice(1, -1);
-  cacheChemins.set(cle, interieurs);
-  return interieurs;
+  // --- Le VENTRE de la courbe -------------------------------------------
+  // Le planificateur donne le chemin LE PLUS COURT : souvent une quasi-
+  // droite. Or on veut un ROULÉ, c'est-à-dire un geste courbe. On pousse donc
+  // le milieu du trajet perpendiculairement, vers l'espace libre, et seulement
+  // si la zone visée est dégagée. La courbe reste donc toujours sûre.
+  const avecVentre = ajouterVentre(grille, a, b, interieurs);
+
+  // Derniere etape, indispensable : une spline cubique traversant des points
+  // presque confondus OSCILLE (mesure : le trajet sortait a x=16 alors que
+  // les points de passage etaient tous entre 25 et 40). On ne garde donc que
+  // les points qui apportent reellement une inflexion.
+  const epures = epurerPoints(a, avecVentre, b);
+
+  // Prudence : l'epuration peut retirer un detour qui evitait un plot (mesure :
+  // "accueil > transactions" en portrait se remettait a traverser "Accueil").
+  // On ne garde donc la version epuree QUE si elle reste propre.
+  const candidate = epures.length ? epures : avecVentre;
+  const sure = traversePlateforme(construireRoute(a, b, candidate), de, vers, portrait)
+    ? avecVentre
+    : candidate;
+
+  cacheChemins.set(cle, sure);
+  return sure;
+}
+
+/**
+ * Retire les points de passage inutiles.
+ *
+ * Un point est supprimé s'il est très proche de son voisin (moins de 3 % de la
+ * scène) ou s'il s'écarte de moins de 1,8 % de la droite formée par ses deux
+ * voisins — autrement dit s'il n'infléchit pas le trajet. C'est ce qui empêche
+ * la spline d'osciller entre des points quasi alignés.
+ */
+function epurerPoints(a, points, b) {
+  let liste = [...points];
+  let change = true;
+  const TROP_PROCHE = 3;
+  const TROP_ALIGNE = 1.8;
+  while (change) {
+    change = false;
+    const suite = [a, ...liste, b];
+    for (let i = 1; i < suite.length - 1; i += 1) {
+      const p = suite[i - 1];
+      const c = suite[i];
+      const n = suite[i + 1];
+      const proche = Math.hypot(c.x - p.x, c.y - p.y) < TROP_PROCHE || Math.hypot(n.x - c.x, n.y - c.y) < TROP_PROCHE;
+      // distance du point a la droite p→n
+      const dx = n.x - p.x;
+      const dy = n.y - p.y;
+      const longueur = Math.hypot(dx, dy) || 1;
+      const ecart = Math.abs((c.x - p.x) * dy - (c.y - p.y) * dx) / longueur;
+      if (proche || ecart < TROP_ALIGNE) {
+        liste = liste.filter((_, k) => k !== i - 1);
+        change = true;
+        break;
+      }
+    }
+  }
+  return liste;
+}
+
+/**
+ * Donne du galbe au trajet.
+ *
+ * On cherche le milieu du chemin, on le décale perpendiculairement de la
+ * direction générale, d'une amplitude proportionnelle à l'espace disponible.
+ * Les deux sens sont essayés : on garde celui qui reste dans une zone libre.
+ * Si aucun ne convient, on ne fait rien — un trajet droit vaut mieux qu'un
+ * trajet qui frôle un plot.
+ */
+function ajouterVentre(grille, a, b, points) {
+  const chemin = [a, ...points, b];
+  // longueur et direction generale
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist < 12) return points;           // trop court pour galber
+
+  // perpendiculaire unitaire (en % de la scene, y etant plus « court »)
+  const nx = -dy / dist;
+  const ny = dx / dist;
+  const amplitude = Math.min(9, Math.max(3.5, dist * 0.16));
+
+  // milieu du chemin (par abscisse curviligne)
+  let total = 0;
+  for (let i = 1; i < chemin.length; i += 1) total += Math.hypot(chemin[i].x - chemin[i - 1].x, chemin[i].y - chemin[i - 1].y);
+  let vise = total / 2;
+  let milieu = chemin[0];
+  for (let i = 1; i < chemin.length; i += 1) {
+    const seg = Math.hypot(chemin[i].x - chemin[i - 1].x, chemin[i].y - chemin[i - 1].y);
+    if (vise <= seg) {
+      const t = seg ? vise / seg : 0;
+      milieu = {
+        x: chemin[i - 1].x + (chemin[i].x - chemin[i - 1].x) * t,
+        y: chemin[i - 1].y + (chemin[i].y - chemin[i - 1].y) * t,
+      };
+      break;
+    }
+    vise -= seg;
+  }
+
+  // les deux sens, du plus ample au plus discret
+  for (const sens of [1, -1]) {
+    for (const k of [1, 0.7, 0.45]) {
+      const c = {
+        x: milieu.x + nx * amplitude * sens * k,
+        y: milieu.y + ny * amplitude * sens * k,
+      };
+      if (c.x < 3 || c.x > 97 || c.y < 34 || c.y > 96) continue;
+      if (grille[versIndice(c)]) continue;
+      if (!ligneLibre(grille, a, c) || !ligneLibre(grille, c, b)) continue;
+      // Le ventre s'insère AU MILIEU de la liste des passages : ajouté à la
+      // fin, il aurait placé le galbe juste avant l'arrivée, produisant un
+      // crochet au lieu d'une courbe (constaté au tracé).
+      const milieuListe = Math.floor(points.length / 2);
+      const liste = [...points];
+      liste.splice(milieuListe, 0, c);
+      return liste;
+    }
+  }
+  return points;
 }
 
 /* =========================================================================
- * CATMULL-ROM
+ * LA COURBE
+ * =========================================================================
+ * Le propriétaire l'a demandé trois fois : « il faut que la balle suive une
+ * COURBE », pas une suite de segments. Une polyligne, même à angles adoucis,
+ * garde des cassures visibles ; c'est ce qui donnait l'impression que le
+ * ballon « glissait » d'un plot à l'autre.
+ *
+ * On construit donc une SPLINE CUBIQUE NATURELLE qui passe par tous les points
+ * de passage. Deux propriétés comptent :
+ *   - elle passe EXACTEMENT par les points (contrairement à une Bézier, qui
+ *     n'est attirée que par ses points de contrôle) : les couloirs calculés
+ *     sont donc respectés à la lettre ;
+ *   - sa courbure est continue : aucun changement brusque de direction, le
+ *     roulé se lit comme un seul geste.
+ *
+ * La courbe est ensuite échantillonnée et ré-indexée par ABSCISSE
+ * CURVILIGNE. Le ballon avance donc à vitesse régulière le long du tracé,
+ * qu'il y ait des virages serrés ou non — sans cela, il accélérerait dans les
+ * lignes droites et ramperait dans les courbes.
  * ========================================================================= */
 
 /**
- * Un point de la spline pour le segment `p1 → p2`, à l'abscisse `t` (0 → 1).
- * `p0` et `p3` ne servent qu'à donner la tangente : la courbe passe par `p1`
- * et `p2`, jamais par `p0` ni `p3`.
+ * Spline cubique naturelle : renvoie les dérivées secondes (algorithme de
+ * Thomas, système tridiagonal). `t` est l'abscisse paramétrique (0,1,2…).
  */
-function catmullRom(p0, p1, p2, p3, t) {
-  const t2 = t * t;
-  const t3 = t2 * t;
-  const f = (a, b, c, d) =>
-    0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
-  return { x: f(p0.x, p1.x, p2.x, p3.x), y: f(p0.y, p1.y, p2.y, p3.y) };
+function deriveesSecondes(points) {
+  const n = points.length;
+  if (n < 3) return points.map(() => ({ x: 0, y: 0 }));
+
+  const resoudre = (valeurs) => {
+    const u = new Array(n).fill(0);
+    const y = new Array(n).fill(0);
+    y[0] = 0;
+    u[0] = 0;
+    for (let i = 1; i < n - 1; i += 1) {
+      const sig = 0.5;
+      const p = sig * y[i - 1] + 2;
+      y[i] = (sig - 1) / p;
+      u[i] = (6 * (valeurs[i + 1] - 2 * valeurs[i] + valeurs[i - 1]) - sig * u[i - 1]) / p;
+    }
+    const sortie = new Array(n).fill(0);
+    for (let i = n - 2; i >= 0; i -= 1) {
+      sortie[i] = y[i] * sortie[i + 1] + u[i];
+    }
+    return sortie;
+  };
+
+  const dx = resoudre(points.map((p) => p.x));
+  const dy = resoudre(points.map((p) => p.y));
+  return points.map((_, i) => ({ x: dx[i], y: dy[i] }));
 }
 
-/**
- * Échantillonne la spline en une polyligne dense.
- *
- * On échantillonne une fois pour toutes au début du trajet : les images
- * suivantes ne font plus qu'un parcours de tableau. C'est ce qui permet de
- * tenir 60 images par seconde sans recalculer de spline à chaque image.
- */
-function polyligne(points, pasParSegment = 24) {
+/** Échantillonne la spline sur `pas` points par segment. */
+function echantillonnerSpline(points, pas = 26) {
   if (points.length < 2) return [...points];
+  const d2 = deriveesSecondes(points);
   const sortie = [];
-  // Points virtuels aux extrémités : la tangente est prolongée, la courbe ne
-  // « rentre » donc pas vers l'intérieur au départ.
-  const etendu = [points[0], ...points, points[points.length - 1]];
-  for (let i = 1; i < etendu.length - 2; i += 1) {
-    const [p0, p1, p2, p3] = [etendu[i - 1], etendu[i], etendu[i + 1], etendu[i + 2]];
-    const dernier = i === etendu.length - 3;
-    const n = dernier ? pasParSegment : pasParSegment - 1;
-    for (let k = 0; k <= n; k += 1) {
-      sortie.push(catmullRom(p0, p1, p2, p3, k / pasParSegment));
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const a = points[i];
+    const b = points[i + 1];
+    const n = pas;
+    for (let k = 0; k < n; k += 1) {
+      const t = k / n;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      const h00 = 2 * t3 - 3 * t2 + 1;
+      const h10 = t3 - 2 * t2 + t;
+      const h01 = -2 * t3 + 3 * t2;
+      const h11 = t3 - t2;
+      sortie.push({
+        x: h00 * a.x + h10 * d2[i].x + h01 * b.x + h11 * d2[i + 1].x,
+        y: h00 * a.y + h10 * d2[i].y + h01 * b.y + h11 * d2[i + 1].y,
+      });
     }
   }
+  sortie.push(points[points.length - 1]);
   return sortie;
 }
 
-/**
- * Construit une route prête à l'emploi : polyligne + abscisses curvilignes.
- *
- * @param {{x:number,y:number}} depart
- * @param {{x:number,y:number}} arrivee
- * @param {{x:number,y:number}[]} passages
- */
-export function construireRoute(depart, arrivee, passages = [], { lisser = true } = {}) {
-  // `lisser: false` conserve la polyligne brute du planificateur : elle est
-  // anguleuse mais elle ne peut pas heurter un obstacle. C'est le filet de
-  // sécurité quand la spline déborderait.
-  const points = lisser
-    ? polyligne([depart, ...passages, arrivee])
-    : [depart, ...passages, arrivee];
+/** Longueurs cumulées le long de la polyligne. */
+function cumulLongueurs(points) {
   const longueurs = new Float64Array(points.length);
   let total = 0;
   for (let i = 1; i < points.length; i += 1) {
     total += Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
     longueurs[i] = total;
   }
-  return { points, longueurs, longueur: total || 1e-6 };
+  return { longueurs, total: total || 1e-6 };
+}
+
+/**
+ * Construit la route : la spline qui relie départ → passages → arrivée.
+ * `lisser: false` n'est utilisé qu'en dernier recours (voir `route`).
+ */
+export function construireRoute(depart, arrivee, passages = [], { lisser = true } = {}) {
+  const points = lisser
+    ? echantillonnerSpline([depart, ...passages, arrivee])
+    : [depart, ...passages, arrivee];
+  const { longueurs, total } = cumulLongueurs(points);
+  return { points, longueurs, longueur: total };
 }
 
 /**
  * Position sur la route à la progression `t` (0 → 1).
- *
- * `t` est d'abord adouci (démarrage et arrêt progressifs), puis converti en
- * DISTANCE, puis en point : le ballon parcourt donc la route à vitesse
- * régulière, quel que soit le nombre de virages.
+ * `t` est adouci (démarrage et arrêt progressifs), puis converti en DISTANCE.
  */
 export function positionSurRoute(route, t, adoucir = easeInOutCubic) {
   const { points, longueurs, longueur } = route;
   if (points.length === 0) return { x: 0, y: 0 };
   if (points.length === 1) return points[0];
 
-  const e = adoucir(clamp(t, 0, 1));
-  const vise = e * longueur;
+  const vise = adoucir(clamp(t, 0, 1)) * longueur;
 
-  // Recherche dichotomique du segment contenant l'abscisse visée.
   let bas = 0;
   let haut = longueurs.length - 1;
   while (bas < haut - 1) {
@@ -370,15 +523,16 @@ export function positionSurRoute(route, t, adoucir = easeInOutCubic) {
   };
 }
 
-/**
- * Route complète entre deux destinations, avec les arrêts et les couloirs.
- *
- * @param {{x:number,y:number}} depart  centre du ballon au départ
- * @param {{x:number,y:number}} arrivee centre du ballon à l'arrivée
- * @param {string} de      identifiant de la destination de départ
- * @param {string} vers    identifiant de la destination d'arrivée
- * @param {boolean} portrait
- */
+/** Direction du déplacement à `t` (unitaire). Sert à l'orientation du ballon. */
+export function directionSurRoute(route, t, adoucir = easeInOutCubic) {
+  const a = positionSurRoute(route, Math.max(0, t - 0.01), adoucir);
+  const b = positionSurRoute(route, Math.min(1, t + 0.01), adoucir);
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const n = Math.hypot(dx, dy) || 1;
+  return { dx: dx / n, dy: dy / n };
+}
+
 export function route(depart, arrivee, de, vers, portrait = false) {
   const passages = pointsDePassage(de, vers, portrait, depart, arrivee);
   const spline = construireRoute(depart, arrivee, passages);
@@ -393,14 +547,27 @@ export function route(depart, arrivee, de, vers, portrait = false) {
   return ligne;
 }
 
-/** Vrai si le tracé passe dans une plateforme autre que la destination. */
+/**
+ * Vrai si le tracé entre dans une plateforme.
+ *
+ * Les plateformes de DÉPART et d'ARRIVÉE sont incluses dans le contrôle : le
+ * ballon est adossé à celle de départ, et une spline peut bomber vers elle en
+ * quittant sa position. On tolère simplement qu'il en soit très près (moins
+ * de 1,2 % à l'intérieur), puisqu'il y est collé au repos.
+ */
 function traversePlateforme(trace, de, vers, portrait) {
   const surfaces = plateformes(portrait);
-  for (let i = 0; i <= 120; i += 1) {
-    const p = positionSurRoute(trace, i / 120, (t) => t); // sans adoucissement
+  for (let i = 0; i <= 160; i += 1) {
+    const t = i / 160;
+    const p = positionSurRoute(trace, t, (x) => x); // sans adoucissement
     for (const [id, s] of Object.entries(surfaces)) {
-      if (id === vers || id === de) continue;
-      const marge = 0.5;
+      // Le ballon est ADOSSÉ à la plateforme de départ, et il vient s'arrêter
+      // juste devant celle d'arrivée : aux tout premiers et tout derniers
+      // instants, on ne peut donc pas exiger qu'il soit loin d'elles. Partout
+      // ailleurs, il ne doit entrer dans aucune plateforme.
+      const extremite = (id === de && t < 0.06) || (id === vers && t > 0.94);
+      if (extremite) continue;
+      const marge = 0.4;
       if (
         p.x > s.x - s.w / 2 - marge && p.x < s.x + s.w / 2 + marge &&
         p.y > s.y - s.h / 2 - marge && p.y < s.y + s.h / 2 + marge

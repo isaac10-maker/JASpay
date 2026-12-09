@@ -8,6 +8,8 @@ import { useAuth } from '../context/AuthContext';
 import jaspayWordmark from '../assets/images/logos/jaspay-wordmark.png';
 import jaspayMark from '../assets/images/logos/jaspay-mark.png';
 import MenuMarquee from './MenuMarquee';
+import fondPages from '../assets/images/stadium/stadium-fond-pages.webp';
+import fondPagesPortrait from '../assets/images/stadium/stadium-fond-pages-portrait.webp';
 
 /**
  * PageShell — squelette commun aux pages de l'application.
@@ -50,6 +52,18 @@ export default function PageShell({ children, maxWidth = 'max-w-7xl' }) {
       className="min-h-screen text-white relative overflow-x-clip"
       style={{ '--back-top': '6.5rem' }}
     >
+      {/* Fond commun aux pages réelles : la PELOUSE DU STADE, sans les plots ni
+          le titre. C'est la même image que l'accueil, mais nettoyée de ses
+          plateformes et assombrie : les pages Dépôt, Retrait, Transactions et
+          Mes numéros baignent donc dans le même univers que le stade, sans que
+          le fond ne concurrence le contenu.
+          `aria-hidden` + `alt` vide : c'est un décor, il ne dit rien.
+          Deux fichiers (paysage / portrait) : le recadrage n'est pas le même,
+          et une seule image étirée donnerait une pelouse déformée. */}
+      <picture className="page-shell-fond" aria-hidden="true">
+        <source media="(max-width: 767px)" srcSet={fondPagesPortrait} />
+        <img src={fondPages} alt="" aria-hidden="true" draggable="false" decoding="async" />
+      </picture>
       {/* Le décor de fond (scènes sportives + objets flottants) n'est plus monté
           ici : il est réservé à l'accueil, à la connexion et à l'inscription, via
           <PageDecor />. Sur Dépôt, Retrait, Mes transactions et Mes numéros il
