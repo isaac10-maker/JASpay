@@ -7,7 +7,8 @@ import PasswordToggle from '../components/PasswordToggle';
 import GoogleButton from '../components/GoogleButton';
 import ResendConfirmation from '../components/ResendConfirmation';
 import jaspayMark from '../assets/images/logos/jaspay-mark.png';
-import PageDecor from '../components/PageDecor';
+import fondPages from '../assets/images/stadium/stadium-fond-pages.webp';
+import fondPagesPortrait from '../assets/images/stadium/stadium-fond-pages-portrait.webp';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -71,8 +72,11 @@ export default function Login() {
 
   return (
     <>
-      <PageDecor />
-      <div className="min-h-screen flex items-center justify-center px-4">
+      <picture className="page-shell-fond" aria-hidden="true">
+        <source media="(max-width: 767px)" srcSet={fondPagesPortrait} />
+        <img src={fondPages} alt="" aria-hidden="true" draggable="false" decoding="async" />
+      </picture>
+      <div className="page-shell-contenu min-h-screen flex items-center justify-center px-4">
       <div className="relative z-10 max-w-md w-full glass-panel p-8 md:p-12">
         {/* Header */}
         <div className="text-center mb-8">

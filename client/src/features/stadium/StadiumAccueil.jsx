@@ -189,8 +189,11 @@ export default function StadiumAccueil() {
             jour où le propriétaire le souhaitera. */}
         <StadiumHud />
 
-        <div className="sd-etat" role="status" aria-live="polite">
-          <span className="sd-etat-point" aria-hidden="true" />
+        {/* LA PASTILLE « Destination : … » EST RETIRÉE du décor (demande du
+            propriétaire). L'information reste ANNONCÉE aux lecteurs d'écran :
+            c'est un `role="status"`, invisible à l'œil mais toujours lu. Rien
+            n'est perdu en accessibilité, seulement un élément visuel en trop. */}
+        <div className="sd-etat sd-etat--lecteur" role="status" aria-live="polite">
           {enMouvement
             ? `Déplacement vers ${trouverDestination(etat.destinationId)?.label || '…'}`
             : `Destination : ${destinationCouranteObj?.label || 'Accueil'}`}
