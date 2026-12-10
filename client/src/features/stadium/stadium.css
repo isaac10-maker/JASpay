@@ -432,7 +432,9 @@
      décor. Mesuré avant correction : 8,3 % de la scène à 1920 px, 10,6 % à
      1440, 13,2 % à 960, 17,6 % à 720. Proportionnel au cadre, il reste
      désormais à 10 % quelle que soit la taille ou le zoom. */
-  width: 10%;
+  /* Ballon ramené à 8 % de la scène : à 10 % il écrasait encore les socles et
+     masquait les libellés quand il passait devant. */
+  width: 8%;
   max-width: none;
   transform: translate(-50%, -100%) scale(var(--sd-ball-scale, 1));
   transform-origin: 50% 100%;
@@ -1276,7 +1278,7 @@
     padding: 0 4vw;
   }
   .sd-ball {
-    width: 17%;
+    width: 13%;
     max-width: none;
   }
 }
