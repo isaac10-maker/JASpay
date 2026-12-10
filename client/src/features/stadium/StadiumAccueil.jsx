@@ -193,24 +193,18 @@ export default function StadiumAccueil() {
             dans l'application réelle. Les préférences restent respectées via
             le système (prefers-reduced-motion) et la détection de puissance. */}
 
-        {/* LE BANDEAU DÉFILANT DU BORD DE TERRAIN.
-            Les panneaux lumineux existent déjà dans le décor ; ce ruban les
-            prolonge avec les noms des partenaires, comme sur un vrai stade.
-            Il est en `aria-hidden` et se fige si `prefers-reduced-motion` est
-            actif : c'est un décor, il ne doit ni parler ni s'imposer. */}
+        {/* LE BANDEAU DU TERRAIN, ANIMÉ.
+            Ce n'est PAS un ruban que j'invente : c'est la bande publicitaire
+            qui existe déjà dans le décor (celle où figurent les logos, au pied
+            des tribunes). Elle est découpée de l'image et remise au même
+            endroit, à la même hauteur, puis mise en défilement. La continuité
+            est obtenue en répétant la bande et son miroir : la boucle ne se
+            voit pas. */}
         <div className="sd-bandeau" aria-hidden="true">
-          <div className="sd-bandeau-piste">
-            {[0, 1].map((copie) => (
-              <span className="sd-bandeau-serie" key={copie}>
-                <span>JASpay</span><i>◆</i>
-                <span>1xBet</span><i>◆</i>
-                <span>Melbet</span><i>◆</i>
-                <span>1win</span><i>◆</i>
-                <span>JASpay</span><i>◆</i>
-                <span>Premier Bet</span><i>◆</i>
-              </span>
-            ))}
-          </div>
+          <div className="sd-bandeau-piste" />
+        </div>
+        <div className="sd-bandeau sd-bandeau--droite" aria-hidden="true">
+          <div className="sd-bandeau-piste" />
         </div>
 
         <StadiumTransition

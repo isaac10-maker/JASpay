@@ -22,7 +22,6 @@
  */
 
 import { Link } from 'react-router-dom';
-import jaspayWordmark from '../../assets/images/logos/jaspay-wordmark.png';
 
 /** Icônes dessinées ici : aucune dépendance, aucun paquet, aucun octet réseau. */
 const ICONES = {
@@ -68,9 +67,15 @@ export default function StadiumHud({ prenom, notifications = 0 }) {
           le reste du bandeau laisse passer les clics vers la scène, sinon on
           ne pourrait plus choisir une plateforme située sous l'en-tête. */}
       <header className="sd-hud-tete">
-        <Link to="/" className="sd-hud-marque" aria-label="JASpay — Accueil">
-          <img src={jaspayWordmark} alt="JASpay" className="sd-hud-logo" width="1290" height="200" decoding="async" fetchpriority="high" />
-        </Link>
+        {/* Le logo n'est plus affiché en haut à gauche de la scène (demande du
+            propriétaire) : il occupait le coin du décor et faisait doublon avec
+            l'identité déjà présente au centre. Le lien reste dans le DOM pour
+            les lecteurs d'écran, mais n'occupe plus aucune place visuelle —
+            l'accès à l'accueil se fait par la barre du bas et la plateforme
+            « Accueil ». */}
+        <span className="sd-hud-marque sd-hud-marque--lecteur">
+          <span className="sd-visuellement-cache">JASpay — Accueil</span>
+        </span>
 
         <div className="sd-hud-compte">
           <button type="button" className="sd-hud-cloche" aria-label={

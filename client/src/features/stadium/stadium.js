@@ -119,7 +119,10 @@ export const BALL_HOME = { x: 41.6, y: 78.5 };
 export const BALL_HOME_PORTRAIT = { x: 44, y: 76 };
 
 /** Diamètre du ballon sur le décor de référence, en % de la largeur. */
-export const BALL_SIZE_PCT = (234 / DECOR.width) * 100;
+// 234 px sur le décor de reference donnait 17 % de la largeur : trop gros a
+// l'ecran. 200 px (14,5 %) laisse le ballon lisible sans ecraser les plots ni
+// masquer les libelles quand il passe devant eux.
+export const BALL_SIZE_PCT = (200 / DECOR.width) * 100;
 
 /**
  * Composition PORTRAIT des destinations.
