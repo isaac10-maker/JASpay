@@ -655,3 +655,35 @@ a:focus-visible {
   pointer-events: none;
   z-index: -1;
 }
+
+
+/* ---------------------------------------------------------------------------
+   SÉLECTION DE TEXTE GELÉE
+   ---------------------------------------------------------------------------
+   Le propriétaire ne veut pas que l'on puisse sélectionner les textes du site :
+   une sélection accidentelle au doigt (sur téléphone, un appui long) fait
+   apparaître des surlignages bleus au milieu de l'interface.
+   Les CHAMPS restent sélectionnables et modifiables : sans cela, on ne
+   pourrait plus corriger une adresse e-mail ou copier un montant. C'est le
+   seul endroit où la sélection a une utilité.
+   --------------------------------------------------------------------------- */
+html,
+body {
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+input,
+textarea,
+select,
+[contenteditable='true'],
+input::selection,
+textarea::selection,
+[contenteditable='true']::selection {
+  -webkit-user-select: text;
+  -moz-user-select: text;
+  user-select: text;
+}

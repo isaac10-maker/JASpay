@@ -164,14 +164,54 @@ export default function StadiumAccueil() {
       data-mouvement-reduit={animationReduite || undefined}
     >
       <StadiumScene camera={etat.camera} simplifie={simplifie}>
-        {/* Le décor porte le titre visible « Bienvenue sur JASpay ». Un texte
-            dans une image n'étant pas lu par un lecteur d'écran, un vrai <h1>
-            le double pour l'accessibilité. */}
-        <h1 className="sd-titre-lecteur">Bienvenue sur JASpay</h1>
+        {/* LE TABLEAU D'AFFICHAGE DU STADE.
+            Le titre ne fait plus partie de l'image : il est ici, en HTML, dans
+            un panneau qui imite l'écran géant d'un stade (cadre sombre, grille
+            de diodes, halo). Il occupe exactement la place qu'occupait le titre
+            dans le décor — en haut au centre, dans les tribunes — donc rien ne
+            se déplace.
+            Avantage au passage : un texte dans une image n'est pas lu par un
+            lecteur d'écran ; ici, le <h1> est un vrai titre. */}
+        <div className="sd-ecran">
+          <div className="sd-ecran-cadre">
+            <h1 className="sd-ecran-titre">
+              <span className="sd-ecran-sur">Bienvenue sur</span>
+              <span className="sd-ecran-marque">
+                JAS<span className="sd-ecran-pay">pay</span>
+              </span>
+            </h1>
+            <p className="sd-ecran-slogan">
+              Votre partenaire de confiance
+              <br />
+              pour toutes vos transactions
+            </p>
+            <span className="sd-ecran-trait" aria-hidden="true" />
+          </div>
+        </div>
 
         {/* Plus de badge « prototype » ni de cases de réglage : nous sommes
             dans l'application réelle. Les préférences restent respectées via
             le système (prefers-reduced-motion) et la détection de puissance. */}
+
+        {/* LE BANDEAU DÉFILANT DU BORD DE TERRAIN.
+            Les panneaux lumineux existent déjà dans le décor ; ce ruban les
+            prolonge avec les noms des partenaires, comme sur un vrai stade.
+            Il est en `aria-hidden` et se fige si `prefers-reduced-motion` est
+            actif : c'est un décor, il ne doit ni parler ni s'imposer. */}
+        <div className="sd-bandeau" aria-hidden="true">
+          <div className="sd-bandeau-piste">
+            {[0, 1].map((copie) => (
+              <span className="sd-bandeau-serie" key={copie}>
+                <span>JASpay</span><i>◆</i>
+                <span>1xBet</span><i>◆</i>
+                <span>Melbet</span><i>◆</i>
+                <span>1win</span><i>◆</i>
+                <span>JASpay</span><i>◆</i>
+                <span>Premier Bet</span><i>◆</i>
+              </span>
+            ))}
+          </div>
+        </div>
 
         <StadiumTransition
           destinations={destinations}
@@ -189,8 +229,40 @@ export default function StadiumAccueil() {
             jour où le propriétaire le souhaitera. */}
         <StadiumHud />
 
-        <div className="sd-etat" role="status" aria-live="polite">
-          <span className="sd-etat-point" aria-hidden="true" />
+        {/* Les deux arguments, en TEXTE et non plus dans l'image : le
+            propriétaire veut garder le contenu mais retirer les encadrés.
+            Placés sur la ligne du bas, sous les socles. */}
+        <div className="sd-bas">
+          <div className="sd-bas-bloc">
+            <svg className="sd-bas-icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 3.2 5 6v5.4c0 4.2 2.9 7.6 7 9.4 4.1-1.8 7-5.2 7-9.4V6l-7-2.8Z" />
+              <path strokeLinecap="round" strokeLinejoin="round" d="m9 12 2.2 2.2L15.4 10" />
+            </svg>
+            <span>
+              <span className="sd-bas-titre">Sécurisé &amp; Fiable</span>
+              <span className="sd-bas-detail">Vos transactions sont protégées</span>
+            </span>
+          </div>
+
+          <div className="sd-bas-bloc">
+            <svg className="sd-bas-icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12a7.5 7.5 0 0 1 15 0v4.5a2.5 2.5 0 0 1-2.5 2.5h-1.5" />
+              <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12v3.5a1.5 1.5 0 0 0 1.5 1.5h1V12h-2.5Zm15 0v3.5a1.5 1.5 0 0 1-1.5 1.5h-1V12h2.5Z" />
+            </svg>
+            <span>
+              <span className="sd-bas-titre">Besoin d&apos;aide ?</span>
+              <span className="sd-bas-detail">Contactez notre support</span>
+            </span>
+          </div>
+        </div>
+
+        {/* LA PASTILLE « Destination : … » EST RETIRÉE (demande du
+            propriétaire : elle faisait doublon avec la mise en évidence de la
+            plateforme, et chevauchait la carte de gauche).
+            L'information reste ANNONCÉE aux lecteurs d'écran : c'est un
+            `role="status"`, masqué à l'œil mais toujours lu. On ne perd donc
+            rien en accessibilité, seulement un élément visuel superflu. */}
+        <div className="sd-etat sd-etat--lecteur" role="status" aria-live="polite">
           {enMouvement
             ? `Déplacement vers ${trouverDestination(etat.destinationId)?.label || '…'}`
             : `Destination : ${destinationCouranteObj?.label || 'Accueil'}`}

@@ -70,7 +70,6 @@ export default function StadiumHud({ prenom, notifications = 0 }) {
       <header className="sd-hud-tete">
         <Link to="/" className="sd-hud-marque" aria-label="JASpay — Accueil">
           <img src={jaspayWordmark} alt="JASpay" className="sd-hud-logo" width="1290" height="200" decoding="async" fetchpriority="high" />
-          <span className="sd-hud-experience">Stadium Experience</span>
         </Link>
 
         <div className="sd-hud-compte">
