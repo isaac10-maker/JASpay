@@ -4,8 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { messageErreurAuth } from '../utils/authErrors';
 import PasswordToggle from '../components/PasswordToggle';
 import PasswordChecklist from '../components/PasswordChecklist';
-import fondPages from '../assets/images/stadium/stadium-fond-pages.webp';
-import fondPagesPortrait from '../assets/images/stadium/stadium-fond-pages-portrait.webp';
+import PageDecor from '../components/PageDecor';
 import { checkPassword, PASSWORD_MIN_LENGTH, PASSWORD_RULES_MESSAGE } from '../utils/passwordRules';
 import GoogleButton from '../components/GoogleButton';
 import ResendConfirmation from '../components/ResendConfirmation';
@@ -61,15 +60,8 @@ export default function Register() {
   if (sentTo) {
     return (
       <>
-      {/* Le stade derrière l'écran de connexion : même pelouse que le reste de
-          l'application, donc même univers et aucun fichier supplémentaire.
-          `z-index: 0` sur le fond, contenu remonté d'un cran : l'ordre est
-          explicite, le fond ne peut pas passer devant les champs. */}
-      <picture className="page-shell-fond" aria-hidden="true">
-        <source media="(max-width: 767px)" srcSet={fondPagesPortrait} />
-        <img src={fondPages} alt="" aria-hidden="true" draggable="false" decoding="async" />
-      </picture>
-      <div className="page-shell-contenu min-h-screen flex items-center justify-center px-4 py-24">
+      <PageDecor />
+      <div className="min-h-screen flex items-center justify-center px-4 py-24">
         <div className="relative z-10 max-w-md w-full glass-panel p-8 md:p-12 text-center">
           <div className="inline-flex items-center justify-center w-16 h-16 bg-success-600 rounded-full mb-6 shadow-[0_0_20px_rgba(22,163,74,0.4)]">
             <span className="text-white font-bold text-2xl">✓</span>
@@ -109,11 +101,8 @@ export default function Register() {
 
   return (
     <>
-    <picture className="page-shell-fond" aria-hidden="true">
-      <source media="(max-width: 767px)" srcSet={fondPagesPortrait} />
-      <img src={fondPages} alt="" aria-hidden="true" draggable="false" decoding="async" />
-    </picture>
-    <div className="page-shell-contenu min-h-screen flex items-center justify-center px-4 py-24">
+    <PageDecor />
+    <div className="min-h-screen flex items-center justify-center px-4 py-24">
       <div className="relative z-10 max-w-md w-full glass-panel p-8 md:p-12">
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-12 h-12 bg-marine-900 rounded-lg mb-4">

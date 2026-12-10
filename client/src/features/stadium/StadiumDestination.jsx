@@ -101,17 +101,16 @@ function StadiumDestination({
       aria-current={selectionne ? 'page' : undefined}
       aria-label={`${label} — ${destination.description}`}
     >
-      {/* LE BOUTON EST POSÉ SUR LE SOCLE, PAS AU-DESSUS.
-          L'image de fond ne porte plus aucune icône peinte : ce sont ces
-          boutons qui fournissent l'icône ET le libellé, à la place exacte de
-          l'ancien symbole. Il n'y a donc plus de double icône — une seule, la
-          vraie, celle qui réagit au survol, au focus clavier et au toucher. */}
+      {/* `sd-dest-label` est la zone VISIBLE (icône + libellé) : c'est elle qui
+          doit rester lisible, pas le bouton qui l'entoure. Les tests de
+          chevauchement du ballon ciblent donc ce span, pas le bouton. */}
       <span className="sd-dest-face">
         <span className="sd-dest-icon">
           <Icone nom={destination.icon} />
         </span>
         <span className="sd-dest-label">{label}</span>
       </span>
+      <span className="sd-dest-halo" aria-hidden="true" />
     </button>
   );
 }

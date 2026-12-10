@@ -72,13 +72,12 @@
      Toutes les tailles exprimées en cqi gardent donc le même rapport au décor
      quand l'écran change de taille ou que l'utilisateur zoome. */
   container-type: inline-size;
-  /* Largeur = hauteur × (1376/768). Le décor a été étendu vers le haut et le
-     bas — sans déplacer aucun socle — pour passer de 2,19:1 à 1,79:1, proche
-     de 16:9. C'est cette hauteur gagnée qui comble enfin la bande du bas sur
-     un écran de PC, au lieu de laisser la scène à 73 % de la hauteur. */
+  /* Largeur = hauteur × (1672/764) : le cadrage du décor est conservé, mais la
+     scène occupe toute la hauteur disponible au lieu de laisser une bande
+     noire sous le terrain. */
   /* Le décor garde ses proportions exactes : les positions en % restent donc
      vraies quelle que soit la taille de l'écran. */
-  aspect-ratio: 1376 / 768;
+  aspect-ratio: 1672 / 764;
   /* La scène est centrée verticalement ; `max-height` l'empêche de passer
      sous la barre de navigation. */
   max-height: calc(100svh - 76px);
@@ -106,20 +105,12 @@
      barre de navigation comprises.) Les bandes du cadrage sont comblées à
      l'intérieur de la scène. */
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  inset: -4%;
+  width: 108%;
+  height: 108%;
   object-fit: cover;
-  /* FLOU RÉDUIT ET REPLIÉ DANS LES ANGLES.
-     Ce calque ne comble que les coins laissés par le rapport d'image du décor.
-     Il était auparavant étalé sur 108 % de la scène avec un flou de 26 px : il
-     débordait donc largement sur le stade et « couvrait l'affichage ».
-     18 px, aucune marge négative, et un masque qui ne le laisse apparaître que
-     dans les quatre coins. */
-  filter: blur(18px) saturate(0.85) brightness(0.42);
-  transform: none;
-  mask-image: radial-gradient(120% 95% at 50% 50%, transparent 52%, #000 88%);
-  -webkit-mask-image: radial-gradient(120% 95% at 50% 50%, transparent 52%, #000 88%);
+  filter: blur(26px) saturate(0.85) brightness(0.42);
+  transform: scale(1.04);
   pointer-events: none;
   user-select: none;
   z-index: 0;
@@ -130,13 +121,7 @@
      echelleCouverture dans StadiumScene). Le recadrage se fait vers le bas :
      on rogne le ciel, jamais le terrain. */
   transform-origin: 50% 54%;
-  /* PLUS AUCUN AGRANDISSEMENT.
-     `--sd-echelle-ecran` grossissait le décor pour combler la hauteur : plus on
-     l'agrandissait, plus les cinq socles se rapprochaient et plus les boutons
-     se serraient. Comme le cadre 16:9 comble déjà l'écran, cet agrandissement
-     ne servait plus à rien — il ne faisait que tasser la scène.
-     L'échelle reste pilotée par la caméra (parallaxe), via `transform`. */
-  scale: 1;
+  scale: var(--sd-echelle-ecran, 1);
   position: absolute;
   inset: 0;
   width: 100%;
@@ -237,14 +222,9 @@
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  /* Marges internes resserrées : à largeur de texte égale, le bouton occupe
-     moins de place et les plots respirent davantage entre eux. */
-  padding: 4px 9px 7px;
+  padding: 6px 14px 10px;
   border-radius: 10px 10px 14px 14px;
-  /* Le bouton EST la face du socle : très peu de fond propre, il prend la
-     place de l'icône peinte. Un léger assombrissement suffit à garantir la
-     lisibilité sur la pelouse comme sur le socle. */
-  background: linear-gradient(180deg, rgba(6, 22, 34, 0.10) 0%, rgba(4, 14, 24, 0.42) 100%);
+  background: linear-gradient(180deg, rgba(6, 22, 34, 0.12) 0%, rgba(4, 14, 24, 0.55) 100%);
   /* Le texte est posé sur une image sombre mais très contrastée : un halo
      léger suffit à garantir la lisibilité partout. */
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 12px rgba(0, 0, 0, 0.55);
@@ -355,7 +335,7 @@
      de requête), et non du viewport : le libellé garde le même rapport au
      décor, au zoom comme au changement d'écran. Bornes en px pour rester
      lisible sur petit écran et sobre sur grand. */
-  font-size: clamp(10px, 1.0cqi, 13px);
+  font-size: clamp(11px, 1.15cqi, 15px);
   font-weight: 700;
   letter-spacing: 0.01em;
   line-height: 1.15;
@@ -1087,21 +1067,6 @@
   pointer-events: none;
 }
 
-.sd-hud-marque--lecteur,
-.sd-hud-marque.sd-hud-marque--lecteur {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
-  pointer-events: none;
-}
-
 .sd-hud-marque {
   display: flex;
   align-items: center;
@@ -1334,316 +1299,4 @@
 }
 .sd-nav-lien--admin:hover {
   background: rgba(163, 230, 53, 0.12);
-}
-
-/* ---------------------------------------------------------------------------
-   LES DEUX TEXTES DU BAS : contenu seul, sans carte ni cadre.
-   Le propriétaire veut garder « Sécurisé & Fiable » et « Besoin d'aide ? »
-   mais SANS les encadrés : les images ne les portent plus, ils sont donc ici,
-   posés sur la ligne du bas, sur un simple dégradé qui garantit la lecture.
-   --------------------------------------------------------------------------- */
-.sd-bas {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 7;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 2cqi;
-  padding: 2cqi 3cqi 1.6cqi;
-  pointer-events: none;
-  background: linear-gradient(to top, rgba(3, 9, 18, 0.72) 0%, rgba(3, 9, 18, 0) 100%);
-}
-
-.sd-bas-bloc {
-  display: flex;
-  align-items: center;
-  gap: 0.9cqi;
-  color: #eafaf0;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 14px rgba(0, 0, 0, 0.6);
-}
-
-.sd-bas-titre {
-  display: block;
-  font-weight: 700;
-  font-size: clamp(11px, 1.35cqi, 17px);
-  line-height: 1.2;
-}
-
-.sd-bas-detail {
-  display: block;
-  font-size: clamp(10px, 1.02cqi, 13px);
-  color: rgba(226, 244, 232, 0.82);
-  line-height: 1.3;
-}
-
-.sd-bas-icone {
-  width: clamp(16px, 2.2cqi, 30px);
-  height: clamp(16px, 2.2cqi, 30px);
-  flex: none;
-  color: var(--sd-vert);
-}
-
-/* Sur téléphone, les deux blocs passent l'un sous l'autre : côte à côte, ils
-   se chevauchaient. */
-@media (max-width: 640px) {
-  .sd-bas {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
-    padding: 0 4vmin 2vmin;
-  }
-}
-
-/* Statut réservé aux lecteurs d'écran : aucun élément visuel. */
-.sd-etat--lecteur {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
-}
-
-/* ===========================================================================
-   LE TABLEAU D'AFFICHAGE
-   ===========================================================================
-   Il reprend la place du titre qui était peint dans l'image — en haut au
-   centre, dans les tribunes — donc la composition ne bouge pas. Le cadre imite
-   un écran géant : montants sombres, fine grille de diodes, halo vert.
-   Tout est en `cqi` : le panneau garde le même rapport au décor partout.
-   =========================================================================== */
-.sd-ecran {
-  position: absolute;
-  left: 50%;
-  top: 3.4%;
-  transform: translateX(-50%);
-  /* Largeur en fraction de la scène : le panneau garde le même rapport au
-     stade partout. Il reste au-dessus de la ligne d'horizon, donc « dans les
-     tribunes », à la place qu'occupait le titre peint. */
-  width: min(45cqi, 560px);
-  z-index: 6;
-  pointer-events: none;
-}
-
-.sd-ecran-cadre {
-  position: relative;
-  padding: 1.4cqi 2.2cqi 1.8cqi;
-  border-radius: 0.9cqi;
-  background:
-    linear-gradient(180deg, rgba(6, 14, 26, 0.92) 0%, rgba(3, 8, 16, 0.96) 100%);
-  border: 1px solid rgba(163, 230, 53, 0.28);
-  box-shadow:
-    0 0 0 0.5cqi rgba(2, 6, 12, 0.55),
-    0 0 4cqi rgba(163, 230, 53, 0.10),
-    inset 0 0 3cqi rgba(34, 211, 238, 0.08);
-  text-align: center;
-  overflow: hidden;
-}
-
-/* La grille de diodes : deux dégradés répétés, aucun pixel d'image. */
-.sd-ecran-cadre::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background-image:
-    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.045) 0 1px, transparent 1px 4px),
-    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 4px);
-  pointer-events: none;
-  mix-blend-mode: screen;
-}
-
-.sd-ecran-titre {
-  margin: 0;
-  line-height: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.4cqi;
-}
-
-.sd-ecran-sur {
-  font-size: clamp(10px, 2.05cqi, 26px);
-  font-weight: 600;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: #eafaf0;
-  opacity: 0.92;
-}
-
-.sd-ecran-marque {
-  font-size: clamp(24px, 6.6cqi, 86px);
-  font-weight: 900;
-  letter-spacing: -0.02em;
-  color: #ffffff;
-  text-shadow: 0 0 2.6cqi rgba(163, 230, 53, 0.35);
-}
-
-.sd-ecran-pay {
-  color: var(--sd-vert);
-}
-
-.sd-ecran-slogan {
-  margin: 0.9cqi 0 0;
-  font-size: clamp(9px, 1.5cqi, 19px);
-  line-height: 1.35;
-  color: rgba(226, 244, 232, 0.86);
-  font-weight: 500;
-}
-
-.sd-ecran-trait {
-  display: block;
-  width: 34%;
-  height: 0.5cqi;
-  margin: 1.1cqi auto 0;
-  border-radius: 999px;
-  background: linear-gradient(90deg, transparent, var(--sd-vert), transparent);
-  opacity: 0.85;
-}
-
-/* ===========================================================================
-   LE BANDEAU DU TERRAIN, ANIMÉ
-   ===========================================================================
-   On ne dessine rien : `bande-pub.webp` est la bande publicitaire du décor,
-   découpée telle quelle (elle contient déjà les logos du stade), suivie de son
-   miroir pour que la boucle soit invisible. Elle est posée à la hauteur exacte
-   où elle se trouve dans l'image — 49,3 % à 53,9 % — pour ne pas flotter.
-   =========================================================================== */
-.sd-bandeau {
-  /* SEULEMENT LÀ OÙ IL Y A DES PANNEAUX.
-     La bande coupée traverse toute l'image : posée pleine largeur, elle
-     recouvrait le terrain et effaçait les socles du fond. Les panneaux réels
-     n'occupent que les deux côtés — on n'anime donc que ces deux zones.
-     `left: 25.6%`/`width: 23.4%` et `left: 73.4%`/`width: 26.6%` sont mesurés
-     sur l'image. */
-  position: absolute;
-  left: 25.6%;
-  width: 23.4%;
-  top: 49.3%;
-  height: 4.2%;
-  z-index: 5;
-  overflow: hidden;
-  pointer-events: none;
-  mask-image: linear-gradient(90deg, transparent 0%, #000 5%, #000 95%, transparent 100%);
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 5%, #000 95%, transparent 100%);
-}
-
-.sd-bandeau-piste {
-  position: absolute;
-  inset: 0;
-  /* PAS DE LOGOS INVENTÉS ICI.
-     La bande du décor porte déjà ses logos, parfaitement nets. Les recopier
-     revenait à les doubler, et la découpe tombait sur les socles. On pose donc
-     seulement un BALAYAGE LUMINEUX de panneau LED : des barres très légères
-     qui défilent. Les vrais logos restent lisibles dessous, et l'ensemble se
-     lit comme un panneau de stade en mouvement. */
-  background-image: repeating-linear-gradient(
-    90deg,
-    rgba(120, 255, 190, 0.00) 0px,
-    rgba(120, 255, 190, 0.00) 26px,
-    rgba(120, 255, 190, 0.17) 30px,
-    rgba(120, 255, 190, 0.00) 34px
-  );
-  animation: sd-balayage 2.6s linear infinite;
-  will-change: background-position;
-}
-
-@keyframes sd-balayage {
-  from { background-position: 0 0; }
-  to   { background-position: 120px 0; }
-}
-
-/* Mouvement réduit : le bandeau reste fixe. */
-@media (prefers-reduced-motion: reduce) {
-  .sd-bandeau-piste { animation: none; }
-}
-.sd-racine[data-mouvement-reduit] .sd-bandeau-piste { animation: none; }
-
-/* Le panneau de DROITE : une seconde piste, même image, décalée. */
-.sd-bandeau--droite {
-  left: 73.4%;
-  width: 26.6%;
-}
-
-.sd-bandeau--droite .sd-bandeau-piste {
-  animation-direction: reverse;
-  animation-delay: -1.7s;
-}
-
-/* En portrait, il n'y a pas de tribunes : la bande n'aurait rien à prolonger. */
-.sd-scene[data-portrait] .sd-bandeau { display: none; }
-
-/* ---------------------------------------------------------------------------
-   LE PANNEAU EN PORTRAIT
-   ---------------------------------------------------------------------------
-   La composition portrait n'a pas le ciel des tribunes : le panneau y serait
-   posé sur la pelouse, et ses tailles en `cqi` (calibrées sur une scène très
-   large) y donnaient un cadre démesuré au-dessus des boutons.
-   Il adopte donc, ici seulement, une forme compacte : un bandeau de titre
-   posé sous l'en-tête, sur deux lignes, à la largeur utile de l'écran.
-   --------------------------------------------------------------------------- */
-.sd-scene[data-portrait] .sd-ecran {
-  top: 74px;
-  width: 92cqi;
-}
-
-.sd-scene[data-portrait] .sd-ecran-cadre {
-  padding: 8px 14px 10px;
-  border-radius: 12px;
-  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(163, 230, 53, 0.22);
-}
-
-.sd-scene[data-portrait] .sd-ecran-titre {
-  flex-direction: row;
-  align-items: baseline;
-  justify-content: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.sd-scene[data-portrait] .sd-ecran-sur {
-  font-size: 11px;
-  letter-spacing: 0.16em;
-}
-
-.sd-scene[data-portrait] .sd-ecran-marque {
-  font-size: 28px;
-}
-
-.sd-scene[data-portrait] .sd-ecran-slogan {
-  margin-top: 4px;
-  font-size: 11px;
-  line-height: 1.3;
-}
-
-.sd-scene[data-portrait] .sd-ecran-trait {
-  height: 2px;
-  margin-top: 7px;
-}
-
-/* Le texte du bas ne doit pas venir buter contre la barre de navigation. */
-@media (max-width: 640px) {
-  .sd-bas {
-    padding-bottom: calc(14px + env(safe-area-inset-bottom));
-  }
-}
-
-/* Texte lu par les lecteurs d'écran uniquement : aucun pixel à l'écran. */
-.sd-visuellement-cache {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  clip-path: inset(50%);
-  white-space: nowrap;
-  border: 0;
 }
