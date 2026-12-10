@@ -25,7 +25,7 @@
  */
 
 import { memo } from 'react';
-import logoJaspay from '../../assets/images/stadium/stadium-logo-glow.webp';
+import logoJaspay from '../../assets/images/stadium/stadium-lockup.webp';
 
 function StadiumTitre() {
   return (
@@ -34,12 +34,16 @@ function StadiumTitre() {
           est ici VISIBLE, ce qui est encore mieux qu'un texte masqué. */}
       <h1 className="sd-titre-bloc">
         <span className="sd-titre-avant">Bienvenue sur</span>
+        {/* Le lockup vient de la maquette : le prisme vert à gauche, puis
+            « JAS » en blanc et « pay » en vert. C'est l'image d'origine
+            détourée, pas une reconstruction typographique — la casse, les
+            graisses et l'inclinaison sont donc exactement celles du logo. */}
         <img
           className="sd-titre-logo"
           src={logoJaspay}
           alt="JASpay"
-          width="1290"
-          height="200"
+          width="1338"
+          height="267"
           decoding="async"
         />
         <span className="sd-titre-accroche">

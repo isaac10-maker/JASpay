@@ -280,3 +280,108 @@ l'image :
 Plus `verif-iteration7` **15/15**, `verif-iteration5` **16/16**, ESLint 0,
 `npm test` 52/52, 9 pages × 3 formats **TOUT EST VERT**, 40 trajectoires sans
 traversée, cohérence 4/4, phase 3 9/9, mobile/tablette 0 chevauchement.
+
+---
+
+# ITÉRATION 9 — flous latéraux, vrai logotype, centre de notifications
+
+## 1. Les flous latéraux : trouvés, retirés
+
+Je n'avais pas cherché au bon endroit aux itérations précédentes : je regardais
+les plots et les panneaux, alors que le flou venait de la **couche de
+comblement** du décor.
+
+Le décor est affiché en `object-fit: contain` (pour ne jamais rogner les
+plateformes des bords). Sur un écran plus large que l'image, il reste donc deux
+bandes sur les côtés, comblées par **la même image**, agrandie… **et floutée à
+26 px**. Ce `filter: blur(26px)` produisait exactement les deux taches laiteuses
+signalées.
+
+Ce qui a été fait :
+
+| Avant | Après |
+|---|---|
+| `filter: blur(26px) saturate(.85) brightness(.42)` sur `.sd-decor-fond` | `filter: brightness(.4) saturate(.85)` — **plus aucun flou** |
+| bord du décor arrêté net | `mask-image` en dégradé : le décor **fond** dans son comblement, la couture verticale disparaît |
+| voile uniforme | voile latéral sombre (dégradé horizontal) : profondeur aux bords, sans flou |
+| mode simplifié : `blur` retiré mais `scale(1.12)` | `scale(1.06)`, même traitement que le mode normal |
+
+Il ne reste **qu'un seul flou** dans toute la scène : l'ombre portée du ballon
+(`.sd-ball-shadow`, 3 px), qui est l'ombre du ballon sur l'herbe — et non un
+effet de décor. C'est vérifié automatiquement.
+
+## 2. Le logotype : le vrai lockup de la maquette
+
+Le bloc affichait jusqu'ici `stadium-logo-glow.webp` — le mot « JASpay » **sans
+le prisme vert**. La maquette montre le prisme juste à gauche du mot.
+
+Le lockup a été **extrait de l'image source** (`uploads/JASpay au cœur du stade
+numérique-4.png`, 1672 px), **détouré** (masque blanc + vert, bleu exclu) puis
+enregistré en `stadium-lockup.webp` — 1338 × 267, 78 Ko, halo vert cuit dans le
+fichier. Casse, graisses et inclinaison sont donc celles du logo d'origine,
+sans reconstruction typographique.
+
+`StadiumTitre.jsx` utilise ce fichier ; largeur `clamp(132px, 16.5vw, 268px)`
+(soit 238 px mesurés à 1440, ratio 5:1 préservé), portrait
+`clamp(150px, 44vw, 235px)`.
+
+## 3. Le bouton de notifications : il fonctionne
+
+La cloche du header avait un `aria-label` mais **aucun `onClick`** : elle ne
+pouvait rien activer. Elle ouvre maintenant un vrai centre de notifications.
+
+**Ce que fait le bouton**
+
+1. « Activer les notifications » → demande l'autorisation du navigateur.
+   **Uniquement au clic** : aucun appel au chargement de la page (vérifié par
+   un espion sur `Notification.requestPermission` : `demandes = 0`).
+2. Deux familles de messages, chacune débrayable :
+   - **retours de dépôt et de retrait** (enregistrée, en cours, validée,
+     refusée, annulée) — branchés sur `useTransactionNotifications`, le hook
+     Realtime **déjà utilisé** par la page Transactions : aucune requête
+     nouvelle, aucun droit élargi, RLS inchangée ;
+   - **message du jour** : une phrase de motivation, une seule fois par jour
+     (la date est mémorisée), sans réseau.
+3. Journal des derniers messages + pastille qui retombe à la lecture.
+4. États honnêtes : autorisé / à activer / **refusé** (avec la marche à suivre
+   dans les réglages du navigateur) / navigateur sans notifications.
+5. Pied de panneau : « Les alertes s'affichent tant que l'application est
+   ouverte » — pas de service worker, donc pas de push hors ligne : on ne
+   promet pas ce qui n'existe pas.
+
+**Ce que le panneau ne fait pas** : aucune écriture en base, aucune route
+touchée, aucune donnée financière lue par le panneau lui-même.
+
+Correctif de robustesse : Chromium expose parfois `Notification.permission =
+"denied"` alors que la permission n'a jamais été refusée. L'état affiché vient
+donc de l'API Permissions (qui, elle, dit `prompt`), recoupée avec
+`Notification.permission` — et le vocabulaire de l'API Permissions (`prompt`)
+est traduit en `default` pour ne pas afficher un faux refus.
+
+## 4. Bandeau d'aide : lien WhatsApp complété
+
+`https://wa.me/22897289785` → `https://wa.me/22897289785?s=t` (demande en
+suspens depuis plusieurs itérations).
+
+## 5. Tests
+
+`uitest/verif-iteration9.mjs` — **35/35**, dont :
+
+| Contrôle | Résultat |
+|---|---|
+| Aucun flou dans le décor (hors ombre du ballon) | PASS |
+| Comblement latéral assombri, jamais éclairci | PASS |
+| Logotype = `stadium-lockup.webp`, ratio 5:1, taille native 1338×267 | PASS |
+| Titre sous le header (y=96 / header 60) | PASS |
+| **Aucune demande d'autorisation au chargement** | PASS — `demandes=0` |
+| La cloche ouvre le panneau, dans l'écran à 390 et 1440 | PASS |
+| Activation → autorisation + préférences enregistrées | PASS |
+| Message du jour une seule fois par jour | PASS |
+| Pastille qui retombe, Échap qui ferme, interrupteurs mémorisés | PASS |
+| Refus d'autorisation → message explicite, pas d'échec muet | PASS |
+| Aucune erreur console | PASS |
+
+Série complète repassée : `verif-iteration8` **10/10**, `verif-iteration7`
+**15/15**, `verif-iteration5` **16/16**, cohérence **4/4**, phase 3 **9/9**,
+9 pages × 3 formats **TOUT EST VERT**, ESLint **0**, `npm test` **52/52**,
+build de production OK.

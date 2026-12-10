@@ -37,6 +37,7 @@ import { useNavigate } from 'react-router-dom';
 import StadiumScene from './StadiumScene';
 import StadiumTransition from './StadiumTransition';
 import StadiumNavigation from './StadiumNavigation';
+import { useTransactionNotifications } from '../../hooks/useTransactionNotifications';
 import { useAuth } from '../../context/AuthContext';
 import StadiumHud from './StadiumHud';
 import StadiumBandeaux from './StadiumBandeaux';
@@ -79,6 +80,16 @@ export default function StadiumAccueil() {
   // Géométrie réellement affichée : la MÊME que celle utilisée par le ballon,
   // recalculée uniquement au changement d'orientation.
   const destinations = useMemo(() => destinationsAffichees(DESTINATIONS, portrait), [portrait]);
+
+  /* Retours de dépôt et de retrait en temps réel.
+     C'est le MÊME abonnement que celui de la page Transactions (Realtime sur
+     `transactions`, cloisonné par les politiques RLS existantes) : aucune
+     requête nouvelle, aucun droit élargi. Le panneau de la cloche se contente
+     de mettre en forme et d'annoncer ce que le hook reçoit déjà. */
+  const { notifications: retoursOperations } = useTransactionNotifications({
+    portee: 'utilisateur',
+    userId: user?.id || null,
+  });
 
   // Préférence système : écoutée, jamais imposée.
   useEffect(() => {
@@ -174,6 +185,7 @@ export default function StadiumAccueil() {
         onChoisir={choisir}
         visible={animationReduite}
         avecAdministration={estAdmin}
+        notifications={retoursOperations}
         prenom={user?.user_metadata?.full_name?.split(' ')[0]}
         nomComplet={user?.user_metadata?.full_name}
       />

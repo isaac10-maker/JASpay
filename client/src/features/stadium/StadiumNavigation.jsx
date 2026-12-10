@@ -31,6 +31,7 @@ import { Link } from 'react-router-dom';
 import { DESTINATIONS } from './stadium';
 import logoJaspay from '../../assets/images/stadium/stadium-logo.webp';
 import { Icone, ICONE_DESTINATION } from './stadiumIcons';
+import StadiumNotifications from './StadiumNotifications';
 
 function StadiumNavigation({
   destinationCourante,
@@ -38,7 +39,7 @@ function StadiumNavigation({
   visible = false,
   avecAdministration = false,
   prenom,
-  notifications = 0,
+  notifications = [],
 }) {
   return (
     <nav
@@ -77,20 +78,9 @@ function StadiumNavigation({
       </ul>
 
       <div className="sd-nav-compte">
-        <button
-          type="button"
-          className="sd-nav-cloche"
-          aria-label={
-            notifications > 0
-              ? `${notifications} notification${notifications > 1 ? 's' : ''}`
-              : 'Aucune notification'
-          }
-        >
-          <Icone nom="bell" className="sd-nav-cloche-icone" />
-          {notifications > 0 && (
-            <span className="sd-nav-pastille" aria-hidden="true">{notifications}</span>
-          )}
-        </button>
+        {/* La cloche n'est plus décorative : elle ouvre le centre de
+            notifications (autorisation, préférences, journal). */}
+        <StadiumNotifications operations={notifications} />
 
         <span className="sd-nav-filet" aria-hidden="true" />
 

@@ -92,11 +92,14 @@
 
 /* Fond cinéma : même image, très agrandie et floutée, derrière la scène.
    Il comble les bandes du cadrage sans rien inventer. */
-/* Version sans flou : même image, simplement assombrie et agrandie.
-   Utilisée en mode simplifié. */
+/* Le fond de comblement n'est JAMAIS flou — ni ici, ni en mode simplifié.
+   Un `blur()` de 26 px appliqué aux bords produisait exactement ce que le
+   propriétaire reprochait : deux zones laiteuses à gauche et à droite de
+   l'écran. La même image, simplement assombrie, suffit à combler les bandes
+   et se lit comme la continuité du stade. */
 .sd-decor-fond[data-simplifie] {
   filter: brightness(0.32) saturate(0.7);
-  transform: scale(1.12);
+  transform: scale(1.06);
 }
 
 .sd-decor-fond {
@@ -109,8 +112,13 @@
   width: 108%;
   height: 108%;
   object-fit: cover;
-  filter: blur(26px) saturate(0.85) brightness(0.42);
-  transform: scale(1.04);
+  /* AUCUN flou latéral. Le décor principal est en `contain` : sur un écran
+     plus large que lui, il laisse deux bandes sur les côtés. Ces bandes sont
+     comblées par la MÊME image agrandie, assombrie et non floutée. Un `blur`
+     ici donnait deux taches laiteuses sur les bords — retiré définitivement.
+     Le seul flou autorisé de la scène reste l'ombre portée du ballon. */
+  filter: brightness(0.4) saturate(0.85);
+  transform: scale(1.06);
   pointer-events: none;
   user-select: none;
   z-index: 0;
@@ -137,6 +145,13 @@
   will-change: transform;
   user-select: none;
   -webkit-user-drag: none;
+  /* Les bords du décor FONDENT dans l'image de comblement au lieu de s'y
+     arrêter net. C'est une découpe, pas un flou : la netteté du centre — et
+     donc des plots — reste intacte, et la couture verticale disparaît. */
+  -webkit-mask-image: linear-gradient(to right,
+    transparent 0, #000 2.6%, #000 97.4%, transparent 100%);
+  mask-image: linear-gradient(to right,
+    transparent 0, #000 2.6%, #000 97.4%, transparent 100%);
 }
 
 /* Voile de contraste : très léger en haut (le ciel est déjà sombre), un peu
@@ -147,6 +162,12 @@
   pointer-events: none;
   background:
     radial-gradient(120% 80% at 50% 8%, rgba(3, 8, 20, 0.55) 0%, rgba(3, 8, 20, 0) 62%),
+    /* Bords : une ombre de nuit régulière, SANS flou. Elle absorbe la couture
+       entre le décor (en `contain`) et l'image de comblement, et donne aux
+       côtés cette profondeur qu'un `blur()` imitait mal. */
+      linear-gradient(to right, rgba(4, 10, 22, 0.62) 0%, rgba(4, 10, 22, 0.22) 5%,
+                    rgba(4, 10, 22, 0) 13%, rgba(4, 10, 22, 0) 87%,
+                    rgba(4, 10, 22, 0.22) 95%, rgba(4, 10, 22, 0.62) 100%),
     linear-gradient(to bottom, rgba(4, 10, 22, 0.28) 0%, rgba(4, 10, 22, 0) 28%,
                     rgba(4, 10, 22, 0.1) 72%, rgba(4, 10, 22, 0.5) 100%);
 }
@@ -672,7 +693,9 @@
 
 .sd-titre-logo {
   display: block;
-  width: clamp(120px, 15vw, 250px);
+  /* Le fichier fait 1338×267 (ratio 5:1) : à 250 px de large le mot garde la
+     même hauteur optique que l'ancien logo, mais avec son prisme. */
+  width: clamp(132px, 16.5vw, 268px);
   height: auto;
   /* Le halo vert est déjà dans le fichier : aucun filtre CSS n'est appliqué,
      pour ne pas dégrader la netteté du logotype. */
@@ -704,7 +727,7 @@
   top: 12.5%;
   width: 88%;
 }
-.sd-scene[data-portrait] .sd-titre-logo { width: clamp(110px, 34vw, 190px); }
+.sd-scene[data-portrait] .sd-titre-logo { width: clamp(150px, 44vw, 235px); }
 
 /* --- 6. Header du stade, calé sur la maquette de référence --------------- */
 
@@ -976,6 +999,183 @@
   .sd-nav-marque { order: 1; }
   .sd-nav-compte { order: 2; margin-left: auto; }
   .sd-nav-onglets { order: 3; flex-basis: 100%; }
+}
+
+
+/* --- 6bis. Centre de notifications ------------------------------------- */
+.sd-notif {
+  position: relative;
+  display: inline-flex;
+}
+
+/* La cloche « allumée » quand les alertes sont réellement actives : un point
+   vert discret, pas un badge de plus. */
+.sd-nav-cloche--on { color: #a3ff12; }
+
+.sd-notif-panneau {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 30;
+  width: min(340px, calc(100vw - 24px));
+  max-height: min(72vh, 520px);
+  overflow-y: auto;
+  padding: 12px 12px 10px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(6, 19, 38, 0.99) 0%, rgba(8, 26, 48, 0.99) 100%);
+  border: 1px solid rgba(0, 217, 255, 0.35);
+  box-shadow: 0 18px 48px rgba(2, 8, 18, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.04) inset;
+  color: #ffffff;
+}
+
+.sd-notif-tete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.sd-notif-titre {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.sd-notif-fermer {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+}
+.sd-notif-fermer svg { width: 14px; height: 14px; }
+.sd-notif-fermer:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+
+.sd-notif-etat { margin-bottom: 10px; }
+
+.sd-notif-bouton {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid rgba(163, 255, 18, 0.6);
+  border-radius: 9px;
+  background: linear-gradient(180deg, rgba(163, 255, 18, 0.2) 0%, rgba(11, 37, 69, 0.9) 100%);
+  color: #ffffff;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+.sd-notif-bouton:hover:not(:disabled) { border-color: #a3ff12; }
+.sd-notif-bouton:disabled { opacity: 0.6; cursor: default; }
+.sd-notif-bouton:focus-visible { outline: 2px solid #00d9ff; outline-offset: 2px; }
+
+.sd-notif-note {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: rgba(226, 240, 252, 0.78);
+}
+.sd-notif-note--ok { color: #a3ff12; }
+.sd-notif-note--alerte { color: #fca5a5; }
+
+.sd-notif-choix {
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.sd-notif-switch {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 9px;
+  border-radius: 9px;
+  background: rgba(11, 37, 69, 0.55);
+  border: 1px solid rgba(0, 217, 255, 0.16);
+  cursor: pointer;
+}
+.sd-notif-switch input {
+  margin-top: 2px;
+  accent-color: #a3ff12;
+  flex: 0 0 auto;
+}
+.sd-notif-switch span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sd-notif-switch strong { font-size: 0.74rem; font-weight: 700; color: #ffffff; }
+.sd-notif-switch em {
+  font-style: normal;
+  font-size: 0.66rem;
+  line-height: 1.3;
+  color: rgba(206, 226, 240, 0.75);
+}
+
+.sd-notif-journal {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 8px;
+}
+.sd-notif-vide {
+  font-size: 0.72rem;
+  color: rgba(206, 226, 240, 0.6);
+  padding: 6px 2px;
+}
+.sd-notif-item {
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(4, 14, 26, 0.7);
+  border-left: 2px solid #00d9ff;
+}
+.sd-notif-item--succes { border-left-color: #a3ff12; }
+.sd-notif-item--alerte { border-left-color: #f87171; }
+.sd-notif-item--motivation { border-left-color: #38bdf8; }
+.sd-notif-item-titre {
+  margin: 0;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+.sd-notif-item-corps {
+  margin: 2px 0 0;
+  font-size: 0.68rem;
+  line-height: 1.35;
+  color: rgba(226, 240, 252, 0.82);
+}
+.sd-notif-item-heure {
+  margin: 3px 0 0;
+  font-size: 0.62rem;
+  color: rgba(206, 226, 240, 0.55);
+}
+
+.sd-notif-pied {
+  margin: 9px 0 0;
+  font-size: 0.62rem;
+  line-height: 1.35;
+  color: rgba(206, 226, 240, 0.5);
+}
+
+/* Sur mobile, le panneau occupe la largeur utile : un panneau de 340 px
+   ancré à droite sortait de l'écran à 390 px. */
+@media (max-width: 560px) {
+  .sd-notif { position: static; }
+  .sd-notif-panneau {
+    position: fixed;
+    top: 64px;
+    right: 8px;
+    left: 8px;
+    width: auto;
+    max-height: 68vh;
+  }
 }
 
 /* --- 7. Panneau de démonstration du contenu ---------------------------- */
