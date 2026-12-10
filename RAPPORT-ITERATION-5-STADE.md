@@ -156,3 +156,72 @@ ESLint **0** · `npm test` **52/52** · build **3,6 s** · `verif-iteration5` **
 
 1. Faut-il commander/refaire un décor source en **2560 px ou plus** ? C'est la seule façon d'obtenir un vrai gain de détail (le 2× actuel n'en invente pas).
 2. L'image `1x` reste à 608 Ko (même fichier que le 2×). Si la consommation mobile devient un sujet, on peut réencoder un `1x` à 1376 px et ~230 Ko.
+
+---
+
+# Itération 7 — Fidélité à la maquette : header, icônes, titres ancrés
+
+## 1. Nouveau système d'icônes (remplace les icônes 3D)
+
+Les icônes WebP en volume ne sont plus utilisées. À la place, un système unique
+déclaré dans `stadiumIcons.jsx` :
+
+- grille **24 × 24**, zone utile 20 × 20 ;
+- trait **1,7 px**, jamais de remplissage ;
+- bouts et jonctions **arrondis** ;
+- couleur par `currentColor` : blanc au repos, **vert néon sur l'onglet actif** ;
+- **onze** pictogrammes : home, wallet, history, upload, user, handshake, shield,
+  headset, gear (trois curseurs), bell, notebook.
+
+Une seule grille pour toute l'application : barre du stade, `PageShell` (toutes
+les pages réelles), bandeaux et zoom d'ouverture. Aucune bibliothèque mélangée.
+
+## 2. Header — traitement de la maquette
+
+| Élément | Valeur |
+|---|---|
+| Fond | dégradé `#061326` (96 %) → `#0B2545` (82 %) |
+| Verre | `backdrop-filter: blur(8px) saturate(1.15)` |
+| Filets | cyan `rgba(0,217,255,.18)` dessus, `.34` dessous |
+| Texte | **blanc pur `#FFFFFF` dans tous les états** |
+| Hover | surface `#0B2545`, bordure cyan |
+| Actif | fond vert néon 16 %, bordure `#A3FF12`, halo `0 0 16px` |
+
+Le profil affiche une **silhouette humaine** (tête + épaules) dans un cercle
+discret, jamais des initiales. La destination `/saved-numbers` est inchangée.
+
+## 3. Titres ancrés sur les plots
+
+- Chaque titre est un enfant **direct** du `<button class="sd-dest">` : son
+  repère local est le socle, pas la scène.
+- `position: absolute` + `left/top` en % du plot, `contain: layout style`,
+  et **`will-change: auto`** — le bouton n'est jamais transformé.
+- Aucune animation ne cible le titre : seul `text-shadow` porte la gravure.
+- **Cause réelle du gris** trouvée : le `-webkit-text-stroke` de 0,5 px
+  recouvrait les deux tiers d'un glyphe de 13 px. Supprimé — le blanc est
+  maintenant pur (`rgb(255,255,255)` mesuré à l'écran).
+
+## 4. Tests (`verif-iteration7.mjs`, nouveau)
+
+| Contrôle | Résultat |
+|---|---|
+| 5 titres enfants directs de leur plot | PASS |
+| **Aucun titre ne bouge pendant le trajet** (5 plots × 5 instants) | PASS — 0 |
+| La balle bouge, les titres non | PASS |
+| Titres en `rgb(255,255,255)` | PASS |
+| Aucune icône superposée aux plots | PASS — 0 |
+| Profil = silhouette SVG, sans initiales | PASS |
+| Tous les onglets en texte blanc | PASS |
+| Onglet actif cerné de `#A3FF12` | PASS |
+| Header en verre (`blur(8px)`) | PASS |
+| Surface entière du plot réactive | PASS |
+| 390 / 820 / 1920 : pas de débordement, header visible | PASS |
+
+**15/15**, plus la batterie complète : ESLint 0, `npm test` 52/52, 9 pages ×
+3 formats **TOUT EST VERT**, mobile/tablette 0 chevauchement, 40 trajectoires
+sans traversée, cohérence 4/4, phase 3 9/9, itération 5 16/16.
+
+### Régression trouvée et corrigée par les tests
+Sous 1100 px, les libellés de la barre passaient en `display: none` : les cinq
+boutons n'avaient plus **aucun nom accessible**. Ils sont désormais masqués
+visuellement mais conservés dans l'arbre d'accessibilité.
