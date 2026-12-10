@@ -72,12 +72,13 @@
      Toutes les tailles exprimées en cqi gardent donc le même rapport au décor
      quand l'écran change de taille ou que l'utilisateur zoome. */
   container-type: inline-size;
-  /* Largeur = hauteur × (1672/764) : le cadrage du décor est conservé, mais la
-     scène occupe toute la hauteur disponible au lieu de laisser une bande
-     noire sous le terrain. */
+  /* Largeur = hauteur × (1376/768). Le décor a été étendu vers le haut et le
+     bas — sans déplacer aucun socle — pour passer de 2,19:1 à 1,79:1, proche
+     de 16:9. C'est cette hauteur gagnée qui comble enfin la bande du bas sur
+     un écran de PC, au lieu de laisser la scène à 73 % de la hauteur. */
   /* Le décor garde ses proportions exactes : les positions en % restent donc
      vraies quelle que soit la taille de l'écran. */
-  aspect-ratio: 1672 / 764;
+  aspect-ratio: 1376 / 768;
   /* La scène est centrée verticalement ; `max-height` l'empêche de passer
      sous la barre de navigation. */
   max-height: calc(100svh - 76px);

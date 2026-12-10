@@ -31,7 +31,7 @@
  */
 
 /** Décor de référence : dimensions du fichier réellement exporté. */
-export const DECOR = { width: 1672, height: 764 };
+export const DECOR = { width: 1376, height: 768 };
 
 /**
  * Cinq destinations, aux positions MESURÉES sur le PNG de référence.
@@ -52,8 +52,8 @@ export const DESTINATIONS = [
     route: '/',
     icon: 'home',
     z: 1,
-    x: 50.4,
-    y: 61.4,
+    x: 50.7,
+    y: 58.3,
     scale: 1,
     arret: { x: 41.6, y: 78.5 },
     description: "Vue d'ensemble du stade",
@@ -64,8 +64,8 @@ export const DESTINATIONS = [
     route: '/depot',
     icon: 'wallet',
     z: 0.74,
-    x: 24.3,
-    y: 54.7,
+    x: 28.3,
+    y: 60.2,
     scale: 0.95,
     arret: { x: 16, y: 68 },
     description: 'Créditer un compte bookmaker',
@@ -76,8 +76,8 @@ export const DESTINATIONS = [
     route: '/transactions',
     icon: 'history',
     z: 0.52,
-    x: 38.6,
-    y: 44.0,
+    x: 39.8,
+    y: 54.4,
     scale: 0.78,
     arret: { x: 32.5, y: 55.5 },
     description: 'Suivre toutes les demandes',
@@ -88,8 +88,8 @@ export const DESTINATIONS = [
     route: '/retrait',
     icon: 'upload',
     z: 0.57,
-    x: 65.9,
-    y: 44.6,
+    x: 64.8,
+    y: 54.4,
     scale: 0.78,
     arret: { x: 68, y: 55.5 },
     description: 'Récupérer ses gains',
@@ -100,8 +100,8 @@ export const DESTINATIONS = [
     route: '/saved-numbers',
     icon: 'user',
     z: 0.76,
-    x: 79.5,
-    y: 53.7,
+    x: 74.5,
+    y: 61.8,
     scale: 0.95,
     arret: { x: 87, y: 68 },
     description: 'Profil, numéros et sécurité',
