@@ -385,3 +385,62 @@ Série complète repassée : `verif-iteration8` **10/10**, `verif-iteration7`
 **15/15**, `verif-iteration5` **16/16**, cohérence **4/4**, phase 3 **9/9**,
 9 pages × 3 formats **TOUT EST VERT**, ESLint **0**, `npm test` **52/52**,
 build de production OK.
+
+---
+
+# ITÉRATION 10 — les plots ne sortent plus de l'image, le logotype est net
+
+Trois défauts signalés après la mise en ligne de l'itération 9. Aucun n'a été
+traité « autour » : chacun vient d'une cause précise, corrigée à la racine.
+
+## 1. « Ça coupe Dépôt et Mon compte sur les latéraux »
+
+**La cause.** Les plots étaient positionnés en pourcentage de **la scène**, donc
+de **l'écran entier**. Or le décor est en `object-fit: contain` : sur un écran
+plus large que l'image (16:9, 21:9), celle-ci n'occupe qu'une bande centrale et
+laisse deux marges. Les plots des bords tombaient donc **dans la marge**, à côté
+de l'image : on voyait leur moitié gauche ou droite flotter sur le fond.
+
+La correction de l'itération 9 (un dégradé d'ombre latéral) aggravait le
+problème : ce dégradé assombrissait les plots eux-mêmes.
+
+**La correction.**
+
+| Avant | Après |
+|---|---|
+| plots positionnés sur la **scène** | plots positionnés dans **`.sd-cadre`**, le rectangle exact où l'image est dessinée |
+| une seule scène pour tout | `.sd-cadre` = largeur de l'image, centré ; largeur calculée en JS (`cadreDuDecor`) |
+| ombre latérale sur toute la scène | `.sd-bande` : deux bandes qui ne vivent **que dans la marge**, jamais sur l'image |
+| décor masqué à 2,6 % | masque progressif à 4,5 %, uniquement pour la couture |
+
+Un plot à 5,81 % est désormais à 5,81 % **de l'image** : il repose sur son socle
+peint quelle que soit la forme de l'écran. Vérifié à 1536×720, 1600×760 et
+1920×864 : la boîte de « Dépôt » (x = 292 → 460) et celle de « Mon compte »
+restent **entièrement à l'intérieur** du cadre (qui commence à 191 px).
+
+## 2. « Le Y de JASpay est un peu effacé »
+
+**La cause.** Le premier détourage coupait le lockup à x = 1072 dans l'image
+source, alors que le « y » descend jusqu'à x = 1076 : sa dernière colonne était
+tronquée. Le fichier était par ailleurs surdimensionné (1338 × 267, dont 145 px
+de vide à gauche) et le rendu se faisait à 238 px de large — donc un
+rééchantillonnage inutile.
+
+**La correction.** Détourage refait **au bord réel** du mot (x 598 → 1078),
+fichier resserré à **480 × 104** (le « y » entier), rendu à **266 px** — donc
+nettement moins de réduction. Le logotype porte son prisme vert, « JAS » en
+blanc pur, « pay » en vert.
+
+## 3. Ce qui n'a pas été refait
+
+Aucune règle métier, aucune route, aucune requête, aucun droit n'a été touché.
+Le ballon, les trajectoires, les positions des socles et le centre de
+notifications sont inchangés.
+
+## 4. Tests
+
+`verif-iteration9` **35/35** (dont les deux contrôles du logotype mis à jour :
+480 × 104), `verif-iteration8` **10/10**, `verif-iteration5` **16/16**,
+cohérence **4/4**, phase 3 **9/9**, **40 trajectoires** sans traversée,
+9 pages × 3 formats **TOUT EST VERT**, ESLint **0**, `npm test` **52/52**,
+build de production OK.

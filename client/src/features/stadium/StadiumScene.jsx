@@ -72,6 +72,34 @@ function echelleCouverture(scene) {
   return ratioScene < ratioDecor ? ratioDecor / ratioScene : 1;
 }
 
+/**
+ * LE CADRE — le rectangle où le décor est RÉELLEMENT dessiné.
+ *
+ * Le décor est en `object-fit: contain` : il n'est jamais rogné, donc sur un
+ * écran plus large que lui (2,19:1) il reste deux bandes sur les côtés. Les
+ * plots, eux, étaient positionnés en pourcentage de la SCÈNE — donc de l'écran
+ * entier. Résultat sur un portable 16:9 : « Dépôt » et « Mon compte » se
+ * retrouvaient posés dans la bande, à côté de l'image, coupés en deux.
+ *
+ * La scène des plots devient donc ce cadre : leur 0 % est le bord gauche de
+ * l'IMAGE, leur 100 % son bord droit. Ils reposent toujours exactement sur
+ * leurs socles peints, quelle que soit la forme de l'écran.
+ *
+ * Sur un écran plus haut que le décor, le cadre reste la scène entière (le
+ * décor est agrandi pour couvrir la hauteur) : comportement inchangé.
+ */
+function cadreDuDecor(scene, portrait) {
+  if (!scene || !scene.width || !scene.height) return null;
+  if (portrait) return { left: 0, width: scene.width, hauteur: scene.height };
+  const ratioDecor = DECOR_LARGEUR / DECOR_HAUTEUR;
+  const largeurImage = Math.min(scene.width, scene.height * ratioDecor);
+  return {
+    left: (scene.width - largeurImage) / 2,
+    width: largeurImage,
+    hauteur: scene.height,
+  };
+}
+
 function StadiumScene({ camera, simplifie = false, children }) {
   const { dx, dy } = decalageParallaxe(camera, 1);
   const portrait = usePortrait();
@@ -79,14 +107,20 @@ function StadiumScene({ camera, simplifie = false, children }) {
   // qu'il couvre l'écran. Recalculé au changement de taille, jamais en boucle.
   const sceneRef = useRef(null);
   const [echelleEcran, setEchelleEcran] = useState(1);
+  // Rectangle du décor dessiné : c'est lui qui devient la scène des plots.
+  const [cadre, setCadre] = useState(null);
   useEffect(() => {
     if (typeof window === 'undefined' || !sceneRef.current) return undefined;
-    const mesurer = () => setEchelleEcran(echelleCouverture(sceneRef.current?.getBoundingClientRect()));
+    const mesurer = () => {
+      const r = sceneRef.current?.getBoundingClientRect();
+      setEchelleEcran(echelleCouverture(r));
+      setCadre(cadreDuDecor(r, portrait));
+    };
     mesurer();
     const obs = new ResizeObserver(mesurer);
     obs.observe(sceneRef.current);
     return () => obs.disconnect();
-  }, []);
+  }, [portrait]);
   // Le ballon n'apparaît qu'une fois le décor posé : sinon il flotte sur du
   // noir pendant le chargement de l'image.
   const [decorCharge, setDecorCharge] = useState(false);
@@ -195,8 +229,37 @@ function StadiumScene({ camera, simplifie = false, children }) {
           vers le bas où se trouve la navigation. */}
       <div className="sd-voile" aria-hidden="true" />
 
+      {/* BANDES LATÉRALES — elles vivent UNIQUEMENT hors du cadre : elles
+          assombrissent la continuité du stade sur les côtés sans jamais
+          toucher le décor ni passer sur un plot. */}
+      {cadre && cadre.left > 0.5 && (
+        <>
+          <div
+            className="sd-bande sd-bande--g"
+            aria-hidden="true"
+            style={{ width: `${cadre.left}px` }}
+          />
+          <div
+            className="sd-bande sd-bande--d"
+            aria-hidden="true"
+            style={{ width: `${cadre.left}px` }}
+          />
+        </>
+      )}
+
       <div className="sd-contenu" data-pret={contenuPret ? 'true' : undefined}>
-        {children}
+        {/* TOUT LE CONTENU VIT DANS LE CADRE DU DÉCOR, pas dans l'écran.
+            C'est ce qui garantit qu'aucun plot ne déborde sur une bande. */}
+        <div
+          className="sd-cadre"
+          style={cadre ? {
+            left: `${cadre.left}px`,
+            width: `${cadre.width}px`,
+            height: `${cadre.hauteur}px`,
+          } : undefined}
+        >
+          {children}
+        </div>
       </div>
     </div>
   );

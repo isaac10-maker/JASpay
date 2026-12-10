@@ -117,7 +117,7 @@
      comblées par la MÊME image agrandie, assombrie et non floutée. Un `blur`
      ici donnait deux taches laiteuses sur les bords — retiré définitivement.
      Le seul flou autorisé de la scène reste l'ombre portée du ballon. */
-  filter: brightness(0.4) saturate(0.85);
+  filter: brightness(0.64) saturate(0.95);
   transform: scale(1.06);
   pointer-events: none;
   user-select: none;
@@ -145,13 +145,15 @@
   will-change: transform;
   user-select: none;
   -webkit-user-drag: none;
-  /* Les bords du décor FONDENT dans l'image de comblement au lieu de s'y
-     arrêter net. C'est une découpe, pas un flou : la netteté du centre — et
-     donc des plots — reste intacte, et la couture verticale disparaît. */
+  /* Le décor reste NET jusqu'à 2 % de ses bords, où il s'éteint très
+     progressivement : c'est ce qui supprime la couture verticale avec les
+     bandes. Ce masque ne délavait les socles que du temps où les plots étaient
+     positionnés sur l'ÉCRAN ; ils vivent désormais dans `.sd-cadre`, donc
+     strictement à l'intérieur de l'image, loin de ces 2 %. */
   -webkit-mask-image: linear-gradient(to right,
-    transparent 0, #000 2.6%, #000 97.4%, transparent 100%);
+    transparent 0, #000 4.5%, #000 95.5%, transparent 100%);
   mask-image: linear-gradient(to right,
-    transparent 0, #000 2.6%, #000 97.4%, transparent 100%);
+    transparent 0, #000 4.5%, #000 95.5%, transparent 100%);
 }
 
 /* Voile de contraste : très léger en haut (le ciel est déjà sombre), un peu
@@ -160,16 +162,43 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
+  /* AUCUN dégradé latéral : le décor reste intact d'un bord à l'autre.
+     L'assombrissement des côtés est porté par `.sd-bande`, qui ne vit QUE
+     dans la marge, à l'extérieur du cadre — sinon il assombrissait aussi les
+     plots des côtés (« ça coupe Dépôt et Mon compte »). */
   background:
     radial-gradient(120% 80% at 50% 8%, rgba(3, 8, 20, 0.55) 0%, rgba(3, 8, 20, 0) 62%),
-    /* Bords : une ombre de nuit régulière, SANS flou. Elle absorbe la couture
-       entre le décor (en `contain`) et l'image de comblement, et donne aux
-       côtés cette profondeur qu'un `blur()` imitait mal. */
-      linear-gradient(to right, rgba(4, 10, 22, 0.62) 0%, rgba(4, 10, 22, 0.22) 5%,
-                    rgba(4, 10, 22, 0) 13%, rgba(4, 10, 22, 0) 87%,
-                    rgba(4, 10, 22, 0.22) 95%, rgba(4, 10, 22, 0.62) 100%),
     linear-gradient(to bottom, rgba(4, 10, 22, 0.28) 0%, rgba(4, 10, 22, 0) 28%,
                     rgba(4, 10, 22, 0.1) 72%, rgba(4, 10, 22, 0.5) 100%);
+}
+
+/* LES DEUX BANDES du cadrage. Posées exactement dans la marge (largeur
+   calculée en JS), elles n'ont aucun contact avec l'image, les socles ni les
+   titres : elles assombrissent la continuité du stade, rien d'autre. */
+.sd-bande {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+  z-index: 3;
+  background: linear-gradient(to right,
+    rgba(2, 6, 14, 0.55) 0%, rgba(2, 6, 14, 0.18) 70%, rgba(2, 6, 14, 0) 100%);
+}
+.sd-bande--g { left: 0; }
+.sd-bande--d { right: 0; transform: scaleX(-1); }
+
+/* LE CADRE DU DÉCOR : la scène des plots.
+   Sa largeur et sa position viennent du rectangle où l'image est réellement
+   dessinée (`cadreDuDecor`). Un plot à 5,81 % est donc à 5,81 % de L'IMAGE,
+   jamais de l'écran : c'est ce qui empêche « Dépôt » et « Mon compte » de
+   déborder sur une bande quand l'écran est plus large que le décor. */
+.sd-cadre {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
 }
 
 /* --- 2. Couche de déplacement (plateformes + ballon) -------------------- */
@@ -693,9 +722,10 @@
 
 .sd-titre-logo {
   display: block;
-  /* Le fichier fait 1338×267 (ratio 5:1) : à 250 px de large le mot garde la
-     même hauteur optique que l'ancien logo, mais avec son prisme. */
-  width: clamp(132px, 16.5vw, 268px);
+  /* Le fichier fait 480×104 (ratio 4,6:1) : extrait resserré sur le mot, le
+     « y » final entier. À cette largeur, la hauteur optique du mot reste la
+     même que sur la maquette. */
+  width: clamp(150px, 18.5vw, 300px);
   height: auto;
   /* Le halo vert est déjà dans le fichier : aucun filtre CSS n'est appliqué,
      pour ne pas dégrader la netteté du logotype. */
@@ -727,7 +757,7 @@
   top: 12.5%;
   width: 88%;
 }
-.sd-scene[data-portrait] .sd-titre-logo { width: clamp(150px, 44vw, 235px); }
+.sd-scene[data-portrait] .sd-titre-logo { width: clamp(168px, 48vw, 262px); }
 
 /* --- 6. Header du stade, calé sur la maquette de référence --------------- */
 

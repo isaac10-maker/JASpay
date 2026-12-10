@@ -42,8 +42,8 @@ function StadiumTitre() {
           className="sd-titre-logo"
           src={logoJaspay}
           alt="JASpay"
-          width="1338"
-          height="267"
+          width="480"
+          height="104"
           decoding="async"
         />
         <span className="sd-titre-accroche">
