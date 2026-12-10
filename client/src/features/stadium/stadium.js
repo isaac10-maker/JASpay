@@ -34,6 +34,29 @@
 export const DECOR = { width: 1376, height: 768 };
 
 /**
+ * RECTANGLES RÉELLEMENT OCCUPÉS PAR LES SOCLES, mesurés au pixel sur
+ * `stadium-decor.webp` (1376 × 768).
+ *
+ * Méthode : masque « sombre et peu saturé » (le socle est une masse sombre,
+ * l'herbe est un vert saturé), ouverture morphologique pour retirer le bruit,
+ * puis composante connexe la plus grande de chaque région. Vérifié à l'œil sur
+ * une capture annotée. Ce sont les chiffres qui fondent le bouton : la zone
+ * cliquable EST le plot, à quelques pixels près.
+ *
+ *   x / y = coin supérieur gauche, en % de la largeur / hauteur du décor
+ *   w / h = largeur / hauteur, en %
+ */
+export const PLOTS_PAYSAGE = {
+  accueil:      { x: 41.42, y: 50.13, w: 17.81, h: 16.02 },
+  depot:        { x: 5.81,  y: 50.78, w: 20.35, h: 13.67 },
+  transactions: { x: 33.07, y: 44.92, w: 15.26, h: 9.38 },
+  retrait:      { x: 55.23, y: 44.92, w: 13.81, h: 9.77 },
+  compte:       { x: 76.67, y: 50.78, w: 20.35, h: 14.32 },
+};
+
+
+
+/**
  * Cinq destinations, aux positions MESURÉES sur le PNG de référence.
  *
  * `x` / `y` = centre du libellé de la plateforme, en pourcentage du décor.
@@ -52,10 +75,12 @@ export const DESTINATIONS = [
     route: '/',
     icon: 'home',
     z: 1,
-    x: 50.8,
-    y: 66.9,
+    x: 41.42,
+    y: 50.13,
     scale: 1,
-    arret: { x: 41.6, y: 78.5 },
+    arret: { x: 50, y: 70.5 },
+    w: 17.81,
+    h: 16.02,
     description: "Vue d'ensemble du stade",
   },
   {
@@ -64,10 +89,12 @@ export const DESTINATIONS = [
     route: '/depot',
     icon: 'wallet',
     z: 0.74,
-    x: 16.9,
-    y: 64.8,
+    x: 5.81,
+    y: 50.78,
     scale: 0.95,
-    arret: { x: 16, y: 68 },
+    arret: { x: 15.6, y: 69 },
+    w: 20.35,
+    h: 13.67,
     description: 'Créditer un compte bookmaker',
   },
   {
@@ -76,10 +103,12 @@ export const DESTINATIONS = [
     route: '/transactions',
     icon: 'history',
     z: 0.52,
-    x: 41.0,
-    y: 52.6,
+    x: 33.07,
+    y: 44.92,
     scale: 0.78,
-    arret: { x: 32.5, y: 55.5 },
+    arret: { x: 40.7, y: 59 },
+    w: 15.26,
+    h: 9.38,
     description: 'Suivre toutes les demandes',
   },
   {
@@ -88,10 +117,12 @@ export const DESTINATIONS = [
     route: '/retrait',
     icon: 'upload',
     z: 0.57,
-    x: 61.9,
-    y: 52.9,
+    x: 55.23,
+    y: 44.92,
     scale: 0.78,
-    arret: { x: 68, y: 55.5 },
+    arret: { x: 62.1, y: 59.5 },
+    w: 13.81,
+    h: 9.77,
     description: 'Récupérer ses gains',
   },
   {
@@ -100,10 +131,12 @@ export const DESTINATIONS = [
     route: '/saved-numbers',
     icon: 'user',
     z: 0.76,
-    x: 84.9,
-    y: 65.1,
+    x: 76.67,
+    y: 50.78,
     scale: 0.95,
-    arret: { x: 87, y: 68 },
+    arret: { x: 86.1, y: 69 },
+    w: 20.35,
+    h: 14.32,
     description: 'Profil, numéros et sécurité',
   },
 ];
@@ -135,6 +168,25 @@ export const BALL_SIZE_PCT = (234 / DECOR.width) * 100;
  * assumé et documenté, qui garde les cinq destinations lisibles, espacées et
  * atteignables au doigt.
  */
+/**
+ * RECTANGLES DES PLOTS EN PORTRAIT.
+ *
+ * En portrait, il n'y a pas de décor en perspective : les cinq plots sont des
+ * boutons posés sur la pelouse à plat (voir PORTRAIT_LAYOUT). Leurs rectangles
+ * sont donc écrits ici, une fois, et servent à la fois au bouton et au
+ * contournement du ballon. `y` est le HAUT du bouton (et non son centre),
+ * comme en paysage.
+ */
+export const PLOTS_PORTRAIT = {
+  // Trois rangées de 7 % de hauteur, séparées de 2 % : aucun bouton ne peut
+  // toucher un autre, même à 320 px de large (vérifié à 390 et 820 px).
+  transactions: { x: 16, y: 41.5, w: 30, h: 7 },
+  retrait:      { x: 54, y: 41.5, w: 30, h: 7 },
+  depot:        { x: 6,  y: 50.5, w: 30, h: 7 },
+  compte:       { x: 64, y: 50.5, w: 30, h: 7 },
+  accueil:      { x: 35, y: 59.5, w: 30, h: 7 },
+};
+
 export const PORTRAIT_LAYOUT = {
   // Trois RANGS verticalement espacés (45 / 54 / 63 %), chacun sur deux
   // colonnes latérales + le centre. À 375 px un libellé mesure ~45 px de haut,
@@ -177,11 +229,15 @@ export const PORTRAIT_LAYOUT = {
  */
 export const PLATEFORMES = {
   paysage: {
-    accueil:      { x: 47.1, y: 52.1, w: 6.7, h: 11.0 },
-    depot:        { x: 21.0, y: 45.8, w: 6.7, h: 10.4 },
-    transactions: { x: 34.9, y: 36.7, w: 7.5, h: 8.6 },
-    retrait:      { x: 62.6, y: 37.3, w: 6.7, h: 8.6 },
-    compte:       { x: 75.1, y: 44.8, w: 8.9, h: 10.4 },
+    // Mesures refaites sur le décor de l'itération 5 : ce sont les MÊMES
+    // rectangles que les zones cliquables ci-dessus. Le ballon contourne donc
+    // exactement ce que l'utilisateur peut toucher — plus de plot « fantôme »
+    // hérité d'un ancien cadrage.
+    accueil:      { x: 50.32, y: 58.14, w: 17.81, h: 16.02 },
+    depot:        { x: 15.98, y: 57.62, w: 20.35, h: 13.67 },
+    transactions: { x: 40.70, y: 49.61, w: 15.26, h: 9.38 },
+    retrait:      { x: 62.13, y: 49.80, w: 13.81, h: 9.77 },
+    compte:       { x: 86.84, y: 57.94, w: 20.35, h: 14.32 },
   },
   portrait: {
     accueil:      { x: 39.2, y: 56.1, w: 21.5, h: 7.6 },

@@ -1,78 +1,35 @@
 /**
- * StadiumDestination — une plateforme du stade, rendue comme un vrai contrôle.
+ * StadiumDestination — une plateforme du stade : c'est ELLE qui est le bouton.
  *
- * ---------------------------------------------------------------------------
- * POURQUOI DU HTML ET PAS UNE ZONE CLIQUABLE SUR L'IMAGE
- * ---------------------------------------------------------------------------
- * Les libellés tapés dans le PNG ne sont pas accessibles : ni lecteur d'écran,
- * ni navigation au clavier, ni zoom texte, ni contraste réglable. Chaque
- * destination est donc un <button> réel, posé à la position mesurée de sa
- * plateforme dans le décor.
+ * ===========================================================================
+ * CE QUI CHANGE AVEC CETTE VERSION
+ * ===========================================================================
+ * 1. LA PLATEFORME EST LE BOUTON.
+ *    Plus de pastille superposée : le <button> épouse exactement la surface
+ *    visible du socle (mesurée sur le décor, voir ZONES_PAYSAGE dans
+ *    stadium.js). Tout clic ou toucher sur le plot ouvre sa destination.
  *
- * Le bouton ne recouvre QUE la face avant de la plateforme (icône + libellé) :
- * la surface tactile reste large sans empêcher le ballon de rouler devant.
+ * 2. PLUS D'ICÔNE SUPERPOSÉE.
+ *    Le pictogramme du plot est déjà PEINT dans le décor (le portefeuille vert
+ *    sur « Dépôt », la maison blanche sur « Accueil »…). Aucune icône n'est
+ *    donc rendue ici : deux pictogrammes superposés étaient précisément le
+ *    « doublon » signalé. Ce que le modèle de bouton n'avait pas, en revanche,
+ *    c'était le NOM de la destination : il est désormais gravé sur la face
+ *    avant, exactement là où le socle offre sa surface verticale.
  *
- * États visuels :
- *   - normal    : halo discret ;
- *   - survol    : halo plus marqué + la plateforme s'avance très légèrement ;
- *   - focus     : anneau visible (accessibilité clavier) ;
- *   - sélection : halo franc + libellé souligné ;
- *   - occupé    : pendant un déplacement, les autres plateformes sont inactives.
+ * 3. LE NOM EST GRAVÉ, PAS POSÉ.
+ *    `text-shadow` simple = étiquette collée. Ici : creux sombre au-dessus,
+ *    liséré lumineux en dessous, très légère transparence pour laisser passer
+ *    le grain du décor, et inclinaison qui suit la fuite de la perspective.
+ *    Voir `.sd-dest-label` dans stadium.css.
+ *
+ * 4. LE ZOOM D'OUVERTURE A TOUJOURS SON ICÔNE.
+ *    L'animation d'entrée agrandit un pictogramme (StadiumZoom). Comme il n'y
+ *    a plus d'icône dans le bouton, la destination expose `icone` : une image
+ *    dessinée à part, dans le style 3D de la maquette (stadiumIcons.js).
  */
 
 import { memo } from 'react';
-
-/** Icônes au trait, dessinées en SVG : nettes à toutes les tailles. */
-function Icone({ nom }) {
-  const commun = {
-    fill: 'none',
-    stroke: 'currentColor',
-    strokeWidth: 2,
-    strokeLinecap: 'round',
-    strokeLinejoin: 'round',
-    'aria-hidden': 'true',
-  };
-  switch (nom) {
-    case 'wallet':
-      return (
-        <svg viewBox="0 0 24 24" className="sd-icon" {...commun}>
-          <rect x="2.5" y="6" width="19" height="13" rx="2.5" />
-          <path d="M2.5 10.5h19" />
-          <path d="M16.5 15h2" />
-        </svg>
-      );
-    case 'upload':
-      return (
-        <svg viewBox="0 0 24 24" className="sd-icon" {...commun}>
-          <path d="M12 19V5" />
-          <path d="M6 11l6-6 6 6" />
-        </svg>
-      );
-    case 'history':
-      return (
-        <svg viewBox="0 0 24 24" className="sd-icon" {...commun}>
-          <path d="M3.5 12a8.5 8.5 0 1 0 2.8-6.3" />
-          <path d="M3.5 4.5V9H8" />
-          <path d="M12 8v4.5l3 1.8" />
-        </svg>
-      );
-    case 'user':
-      return (
-        <svg viewBox="0 0 24 24" className="sd-icon" {...commun}>
-          <circle cx="12" cy="8" r="3.6" />
-          <path d="M4.5 20a7.5 7.5 0 0 1 15 0" />
-        </svg>
-      );
-    case 'home':
-    default:
-      return (
-        <svg viewBox="0 0 24 24" className="sd-icon" {...commun}>
-          <path d="M4 11.5 12 4.5l8 7" />
-          <path d="M6.5 10.5V20h11v-9.5" />
-        </svg>
-      );
-  }
-}
 
 function StadiumDestination({
   destination,
@@ -81,7 +38,7 @@ function StadiumDestination({
   desactive = false,
   onChoisir,
 }) {
-  const { id, label, scale, x, y, z } = destination;
+  const { id, label, x, y, w, h, description, frontal = false } = destination;
 
   return (
     <button
@@ -89,27 +46,30 @@ function StadiumDestination({
       className="sd-dest"
       data-actif={actif || undefined}
       data-selectionne={selectionne || undefined}
-      data-profond={z < 0.55 || undefined}
+      data-frontal={frontal || undefined}
       style={{
-        // Position mesurée sur le décor, en pourcentage de la scène.
+        // Le socle est décrit par son RECTANGLE mesuré sur le décor : le bouton
+        // se pose exactement dessus, sans marge inventée.
         left: `${x}%`,
         top: `${y}%`,
-        '--sd-scale': scale,
+        width: `${w}%`,
+        height: `${h}%`,
+        // Taille du nom, en cqi (1 % de la largeur de la scène) proportionnelle
+        // à la largeur du plot : le nom occupe toujours la même part du socle.
+        '--sd-nom': `${(w * 0.074).toFixed(2)}cqi`,
       }}
       onClick={() => onChoisir(id)}
       disabled={desactive}
       aria-current={selectionne ? 'page' : undefined}
-      aria-label={`${label} — ${destination.description}`}
+      aria-label={`${label} — ${description}`}
     >
-      {/* `sd-dest-label` est la zone VISIBLE (icône + libellé) : c'est elle qui
-          doit rester lisible, pas le bouton qui l'entoure. Les tests de
-          chevauchement du ballon ciblent donc ce span, pas le bouton. */}
-      <span className="sd-dest-face">
-        <span className="sd-dest-icon">
-          <Icone nom={destination.icon} />
-        </span>
-        <span className="sd-dest-label">{label}</span>
+      {/* La face avant du socle : c'est là que le nom est gravé. `data-nom`
+          porte le texte pour l'effet de creux (deux copies décalées en CSS). */}
+      <span className="sd-dest-label" data-nom={label}>
+        {label}
       </span>
+
+      {/* Halo de sélection : il épouse le pied du socle, jamais le dessus. */}
       <span className="sd-dest-halo" aria-hidden="true" />
     </button>
   );

@@ -29,57 +29,13 @@
  */
 
 import { useEffect, useRef } from 'react';
+import { iconeScene } from './stadiumIcons';
 
 /** Durée du zoom, alignée sur l'animation CSS `sd-zoom-entree`. */
 const DUREE_ZOOM = 640;
 
 /** Durée du fondu en mouvement réduit. */
 const DUREE_FONDU = 220;
-
-function Icone({ nom }) {
-  const commun = {
-    fill: 'none',
-    stroke: 'currentColor',
-    strokeWidth: 2,
-    strokeLinecap: 'round',
-    strokeLinejoin: 'round',
-    'aria-hidden': 'true',
-  };
-  switch (nom) {
-    case 'wallet':
-      return (
-        <svg viewBox="0 0 24 24" className="sd-icon" {...commun}>
-          <rect x="2.5" y="6" width="19" height="13" rx="2.5" />
-          <path d="M2.5 10.5h19" />
-          <path d="M16.5 15h2" />
-        </svg>
-      );
-    case 'upload':
-      return (
-        <svg viewBox="0 0 24 24" className="sd-icon" {...commun}>
-          <path d="M12 19V5" />
-          <path d="M6 11l6-6 6 6" />
-        </svg>
-      );
-    case 'history':
-      return (
-        <svg viewBox="0 0 24 24" className="sd-icon" {...commun}>
-          <path d="M3.5 12a8.5 8.5 0 1 0 2.8-6.3" />
-          <path d="M3.5 4.5V9H8" />
-          <path d="M12 8v4.5l3 1.8" />
-        </svg>
-      );
-    case 'user':
-      return (
-        <svg viewBox="0 0 24 24" className="sd-icon" {...commun}>
-          <circle cx="12" cy="8" r="3.6" />
-          <path d="M4.5 20a7.5 7.5 0 0 1 15 0" />
-        </svg>
-      );
-    default:
-      return null;
-  }
-}
 
 /**
  * @param {{icon: string, label: string}} destination  plateforme choisie
@@ -105,8 +61,11 @@ export default function StadiumZoom({ destination, reduireMouvement = false, onT
 
   return (
     <div className="sd-voile-zoom" role="presentation" aria-hidden="true">
+      {/* L'icône agrandie est l'image 3D de la destination, la même famille
+          que celles de la barre : le zoom dit « j'entre dans le portefeuille »,
+          il ne change pas de langage graphique au dernier moment. */}
       <span className="sd-zoom-icone">
-        <Icone nom={destination.icon} />
+        <img src={iconeScene(destination.id)} alt="" aria-hidden="true" />
       </span>
       <span className="sd-zoom-nom">{destination.label}</span>
     </div>

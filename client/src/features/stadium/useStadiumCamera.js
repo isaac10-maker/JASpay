@@ -37,6 +37,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BALL_HOME,
   BALL_HOME_PORTRAIT,
+  PLOTS_PORTRAIT,
   PORTRAIT_LAYOUT,
   easeInOutCubic,
   easeOutCubic,
@@ -99,7 +100,18 @@ function destinationPortrait(destination, portrait) {
   if (!portrait) return destination;
   const disposition = PORTRAIT_LAYOUT[destination.id];
   if (!disposition) return destination;
-  return { ...destination, x: disposition.x, y: disposition.y, arret: disposition.arret };
+  // En portrait le bouton est une pastille posée à plat : sa géométrie vient
+  // de PLOTS_PORTRAIT (haut-gauche + taille), pas du décor en perspective.
+  const plot = PLOTS_PORTRAIT[destination.id];
+  return {
+    ...destination,
+    x: plot ? plot.x : disposition.x,
+    y: plot ? plot.y : disposition.y,
+    w: plot ? plot.w : destination.w,
+    h: plot ? plot.h : destination.h,
+    frontal: true,
+    arret: disposition.arret,
+  };
 }
 
 export function useStadiumCamera({ reduireMouvement = false, portrait = false } = {}) {

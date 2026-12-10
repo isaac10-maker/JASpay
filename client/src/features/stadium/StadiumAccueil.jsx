@@ -39,6 +39,7 @@ import StadiumTransition from './StadiumTransition';
 import StadiumNavigation from './StadiumNavigation';
 import { useAuth } from '../../context/AuthContext';
 import StadiumHud from './StadiumHud';
+import StadiumBandeaux from './StadiumBandeaux';
 import StadiumZoom from './StadiumZoom';
 import { destinationsAffichees, usePortrait, useStadiumCamera } from './useStadiumCamera';
 import { DESTINATIONS, TIMING, trouverDestination } from './stadium';
@@ -47,7 +48,7 @@ import './stadium.css';
 export default function StadiumAccueil() {
   // Les comptes administrateur ont une entrée de plus dans la barre du bas.
   // On lit les rôles déjà chargés par AuthContext : aucune requête ajoutée.
-  const { userRoles = [] } = useAuth();
+  const { user, userRoles = [] } = useAuth();
   const estAdmin = userRoles.includes('admin') || userRoles.includes('super_admin');
 
   const navigate = useNavigate();
@@ -163,6 +164,17 @@ export default function StadiumAccueil() {
       data-simplifie={simplifie || undefined}
       data-mouvement-reduit={animationReduite || undefined}
     >
+      {/* LA BARRE D'ONGLETS EST EN HAUT, AU-DESSUS DE LA SCÈNE.
+          Elle sort du cadre de la scène : elle ne peut donc recouvrir aucun
+          plot, et les plots ne peuvent pas lui voler de clic. C'est aussi ce
+          qui la met en tête de page, comme sur la maquette de référence. */}
+      <StadiumNavigation
+        destinationCourante={destinationCourante}
+        onChoisir={choisir}
+        visible={animationReduite}
+        avecAdministration={estAdmin}
+      />
+
       <StadiumScene camera={etat.camera} simplifie={simplifie}>
         {/* Le décor porte le titre visible « Bienvenue sur JASpay ». Un texte
             dans une image n'étant pas lu par un lecteur d'écran, un vrai <h1>
@@ -187,7 +199,11 @@ export default function StadiumAccueil() {
         {/* Repères du stade : logo, compte, arguments. Purement visuels, aucun
             appel réseau — le prénom viendra du contexte d'authentification le
             jour où le propriétaire le souhaitera. */}
-        <StadiumHud />
+        <StadiumHud prenom={user?.user_metadata?.full_name?.split(' ')[0]} />
+
+        {/* Les deux cartes du bas de terrain, sorties du décor pour être
+            nettes à toutes les tailles et rendre le bouton d'aide cliquable. */}
+        <StadiumBandeaux />
 
         {/* LA PASTILLE « Destination : … » EST RETIRÉE du décor (demande du
             propriétaire). L'information reste ANNONCÉE aux lecteurs d'écran :
@@ -214,12 +230,6 @@ export default function StadiumAccueil() {
         />
       )}
 
-      <StadiumNavigation
-        destinationCourante={destinationCourante}
-        onChoisir={choisir}
-        visible={animationReduite}
-        avecAdministration={estAdmin}
-      />
     </div>
   );
 }

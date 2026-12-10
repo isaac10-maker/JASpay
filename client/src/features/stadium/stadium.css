@@ -186,224 +186,239 @@
   z-index: 2;
 }
 
-/* --- 3. Une destination ------------------------------------------------- */
+/* --- 3. Une destination : la plateforme EST le bouton ------------------ */
 
+/* Le rectangle du bouton est celui du socle, MESURÉ sur le décor (voir
+   PLOTS_PAYSAGE dans stadium.js). Aucune pastille superposée : c'est la
+   surface visible du plot qui répond au clic, au doigt comme à la souris.
+
+   Conséquence directe : plus d'icône dans le bouton (elle est peinte dans le
+   décor, la redessiner créerait le doublon signalé), et le nom de la
+   destination est gravé sur la face avant du socle. */
 .sd-dest {
   position: absolute;
-  /* Le point (x, y) mesuré est le PIED de la plateforme : on remonte le
-     bouton pour que sa base coïncide avec ce point. */
-  transform: translate(-50%, -100%) scale(var(--sd-scale, 1));
-  transform-origin: 50% 100%;
   padding: 0;
   border: 0;
   background: transparent;
   cursor: pointer;
-  /* Surface tactile : 44 px MINIMUM APRÈS mise à l'échelle de la perspective.
-     Une plateforme lointaine est affichée à 0,78 : sans cette compensation,
-     sa zone tombait à 40 px de haut. Le minimum est donc divisé par l'échelle
-     pour que la taille finale ne descende jamais sous 44 px. */
-  min-width: calc(96px / var(--sd-scale, 1));
-  min-height: calc(44px / var(--sd-scale, 1));
   color: #f8fafc;
   font: inherit;
-  will-change: transform;
-  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  /* Le nom se lit dans la moitié basse du socle : c'est la face verticale. */
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 2.2%;
   -webkit-tap-highlight-color: transparent;
+  border-radius: 6% / 8%;
+  transition: filter 240ms ease;
+  will-change: filter;
+}
+
+/* Survol : le socle s'éclaire franchement, sans se déplacer. Le déplacement
+   était le langage des anciennes pastilles ; sur un plot PEINT dans l'image,
+   bouger le bouton désolidariserait le nom du socle. */
+@media (hover: hover) {
+  .sd-dest:hover:not(:disabled) {
+    filter: brightness(1.22) saturate(1.1);
+  }
+  .sd-dest:hover:not(:disabled) .sd-dest-halo {
+    opacity: 0.95;
+    transform: translateX(-50%) scaleX(1.06);
+  }
+}
+
+/* Focus clavier : anneau net, jamais supprimé. */
+.sd-dest:focus-visible {
+  outline: 3px solid var(--sd-cyan, #22d3ee);
+  outline-offset: 3px;
 }
 
 .sd-dest:disabled {
   cursor: default;
 }
 
-/* La face de la plateforme : c'est elle qu'on voit et qu'on touche. */
-.sd-dest-face {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 6px 14px 10px;
-  border-radius: 10px 10px 14px 14px;
-  background: linear-gradient(180deg, rgba(6, 22, 34, 0.12) 0%, rgba(4, 14, 24, 0.55) 100%);
-  /* Le texte est posé sur une image sombre mais très contrastée : un halo
-     léger suffit à garantir la lisibilité partout. */
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 12px rgba(0, 0, 0, 0.55);
-  transition: background 220ms ease, box-shadow 220ms ease;
-}
-
-.sd-dest-icon {
-  display: block;
-  color: #eafaf0;
-  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.8));
-}
-
-/* ---------------------------------------------------------------------------
-   ZOOM D'OUVERTURE
-   ---------------------------------------------------------------------------
-   À l'arrivée du ballon, l'icône de la plateforme choisie est l'origine d'un
-   zoom qui emplit l'écran : on a l'impression d'ENTRER dans le portefeuille,
-   dans l'historique, dans le profil. La page réelle s'ouvre alors.
-
-   Pourquoi une capture de l'icône plutôt qu'un déplacement du bouton :
-   le bouton est un enfant de la scène, elle-même rognée par `overflow: hidden`
-   et mise à l'échelle par la caméra. Une icône agrandie sur place serait
-   coupée par ce rognage. On clone donc l'icône dans un calque posé sur toute
-   la page, puis on le fait grandir : aucun rognage, aucun conflit avec la
-   caméra, et le trajet du ballon n'est pas perturbé.
-   --------------------------------------------------------------------------- */
-
-.sd-voile-zoom {
-  position: fixed;
-  inset: 0;
-  z-index: 90;
-  display: grid;
-  place-items: center;
-  background: rgba(5, 11, 24, 0.72);
-  backdrop-filter: blur(3px);
-  animation: sd-voile-apparait 220ms ease-out both;
-  pointer-events: all;
-}
-
-.sd-zoom-icone {
-  /* Taille finale : l'icône dépasse largement l'écran, ce qui donne la
-     sensation de la traverser plutôt que de la regarder grossir. */
-  width: 8rem;
-  height: 8rem;
-  color: var(--sd-vert, #a3e635);
-  filter: drop-shadow(0 0 42px rgba(163, 230, 53, 0.55));
-  transform-origin: center;
-  animation: sd-zoom-entree 640ms cubic-bezier(0.62, 0, 0.9, 0.42) forwards;
-  will-change: transform, opacity;
-}
-
-.sd-zoom-icone .sd-icon {
-  width: 100%;
-  height: 100%;
-  stroke-width: 1.35;
-}
-
-.sd-zoom-nom {
-  position: absolute;
-  left: 50%;
-  bottom: 18%;
-  transform: translateX(-50%);
-  font-family: 'Space Grotesk', system-ui, sans-serif;
-  font-size: 0.95rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: rgba(232, 244, 255, 0.9);
-  animation: sd-nom-apparait 420ms ease-out both;
-}
-
-@keyframes sd-voile-apparait {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-
-/* L'échelle finale est calculée pour couvrir l'écran depuis 8 rem : à
-   ×26, l'icône dépasse 2000 px, donc bien au-delà de n'importe quelle
-   largeur. Le liseré s'efface en fin de course pour laisser place à la page. */
-@keyframes sd-zoom-entree {
-  0%   { transform: scale(1);   opacity: 0.9; }
-  35%  { transform: scale(3.4); opacity: 1; }
-  100% { transform: scale(26);  opacity: 1; }
-}
-
-@keyframes sd-nom-apparait {
-  from { opacity: 0; transform: translate(-50%, 8px); }
-  to   { opacity: 1; transform: translate(-50%, 0); }
-}
-
-/* Mouvement réduit : un simple fondu au vert, sans agrandissement. Aucune
-   information n'est perdue, l'utilisateur voit simplement moins de mouvement. */
-.sd-racine[data-mouvement-reduit] .sd-zoom-icone {
-  animation: sd-fondu-vert 220ms ease-out both;
-}
-@keyframes sd-fondu-vert {
-  from { opacity: 0; transform: scale(1); }
-  to   { opacity: 1; transform: scale(1); }
-}
-
-.sd-icon {
-  width: 26px;
-  height: 26px;
-  display: block;
-}
-
-.sd-dest-label {
-  /* Fraction de la LARGEUR DE LA SCÈNE (cqi = 1 % de la largeur du conteneur
-     de requête), et non du viewport : le libellé garde le même rapport au
-     décor, au zoom comme au changement d'écran. Bornes en px pour rester
-     lisible sur petit écran et sobre sur grand. */
-  font-size: clamp(11px, 1.15cqi, 15px);
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  line-height: 1.15;
-  white-space: nowrap;
-}
-
-/* Halo au sol : il fait partie du langage visuel des plateformes du décor. */
-.sd-dest-halo {
-  position: absolute;
-  left: 50%;
-  bottom: -6px;
-  width: 130%;
-  height: 22px;
-  transform: translateX(-50%);
-  border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(163, 230, 53, 0.55) 0%, rgba(163, 230, 53, 0) 70%);
-  opacity: 0.35;
-  transition: opacity 260ms ease, transform 260ms ease;
-  pointer-events: none;
-}
-
-/* Survol : la plateforme s'avance très légèrement vers le spectateur. */
-@media (hover: hover) {
-  .sd-dest:hover:not(:disabled) {
-    transform: translate(-50%, -100%) scale(calc(var(--sd-scale, 1) * 1.06));
-  }
-  .sd-dest:hover:not(:disabled) .sd-dest-halo {
-    opacity: 0.85;
-    transform: translateX(-50%) scale(1.06);
-  }
-  .sd-dest:hover:not(:disabled) .sd-dest-face {
-    background: linear-gradient(180deg, rgba(10, 32, 46, 0.2) 0%, rgba(6, 18, 30, 0.7) 100%);
-  }
-}
-
-/* Focus clavier : anneau net, jamais supprimé. */
-.sd-dest:focus-visible {
-  outline: 3px solid var(--sd-cyan);
-  outline-offset: 4px;
-  border-radius: 12px;
-}
-
 /* Destination vers laquelle on se déplace. */
 .sd-dest[data-actif] .sd-dest-halo {
   opacity: 1;
-  transform: translateX(-50%) scale(1.12);
-  background: radial-gradient(ellipse at center, rgba(34, 211, 238, 0.7) 0%, rgba(34, 211, 238, 0) 72%);
+  background: radial-gradient(ellipse at center, rgba(34, 211, 238, 0.85) 0%, rgba(34, 211, 238, 0) 70%);
 }
 
 /* Destination courante : mise en avant permanente mais sobre. */
-.sd-dest[data-selectionne] .sd-dest-face {
-  background: linear-gradient(180deg, rgba(14, 44, 60, 0.3) 0%, rgba(6, 20, 32, 0.75) 100%);
-  box-shadow: inset 0 0 0 1px rgba(163, 230, 53, 0.5);
+.sd-dest[data-selectionne] {
+  filter: brightness(1.12);
 }
-.sd-dest[data-selectionne] .sd-dest-label {
-  text-decoration: underline;
-  text-decoration-color: var(--sd-vert);
-  text-underline-offset: 4px;
+.sd-dest[data-selectionne] .sd-dest-label::after {
+  opacity: 1;
 }
 .sd-dest[data-selectionne] .sd-dest-halo {
-  opacity: 0.9;
+  opacity: 0.85;
 }
 
-/* Les plateformes lointaines reçoivent un léger voile atmosphérique : c'est
-   ce qui les fait « reculer » sans les rendre illisibles. */
-.sd-dest[data-profond] .sd-dest-face {
-  background: linear-gradient(180deg, rgba(4, 16, 26, 0.18) 0%, rgba(4, 14, 24, 0.45) 100%);
+/* ---------------------------------------------------------------------------
+   LE NOM EST GRAVÉ DANS LA FACE AVANT DU SOCLE
+   ---------------------------------------------------------------------------
+   Trois couches donnent le creux, et non un texte posé :
+     1. une ombre SOMBRE au-dessus et à gauche  -> la lettre s'enfonce ;
+     2. le texte lui-même, dans un blanc froid  -> la matière ;
+     3. un liséré CLAIR en dessous et à droite  -> l'arête accroche la lumière.
+   La légère transparence laisse remonter le grain du décor : c'est ce détail
+   qui fait « incrusté » plutôt que « calque ». `letter-spacing` et le
+   cisaillement reprennent l'inclinaison de la face (voir plus bas).
+   --------------------------------------------------------------------------- */
+.sd-dest-label {
+  position: absolute;
+  /* La face avant du socle se situe à ~68 % de la hauteur du rectangle du
+     plot pour les cinq destinations (mesuré sur le décor : 66,6 % pour les
+     plots du fond, 70,7 % pour « Accueil »). Un seul chiffre suffit donc, et
+     il vaut mieux qu'une valeur par plot : le nom reste au même endroit
+     relatif quand l'écran change. */
+  top: 68%;
+  left: 50%;
+  transform: translate(-50%, -50%) skewX(-4deg);
+  width: 92%;
+  text-align: center;
+  /* Fraction de la largeur de la SCÈNE (cqi) : le nom garde le même rapport
+     au socle quelle que soit la taille de l'écran. */
+  /* La taille suit la LARGEUR DU PLOT, pas celle de l'écran : c'est la seule
+     façon qu'un nom tienne sur un petit socle du fond comme sur un grand socle
+     du premier plan. `--sd-nom` est posée par le composant (voir
+     StadiumDestination). */
+  font-size: clamp(9px, var(--sd-nom, 1.3cqi), 18px);
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 1;
+  white-space: nowrap;
+  color: #ffffff;
+  /* Le creux : une ombre NOIRE juste au-dessus (la lettre s'enfonce), l'arête
+     lumineuse juste en dessous, et un halo vert très diffus. */
+  text-shadow:
+    0 -1px 0 rgba(0, 0, 0, 0.95),
+    0 1px 0 rgba(210, 255, 226, 0.35),
+    1px 0 0 rgba(0, 0, 0, 0.6),
+    -1px 0 0 rgba(0, 0, 0, 0.6),
+    0 2px 5px rgba(0, 0, 0, 0.95),
+    0 0 10px rgba(0, 0, 0, 0.85),
+    0 0 18px rgba(120, 232, 175, 0.5);
 }
+
+/* Liséré néon : une copie du texte, éclaircie, très légèrement décalée.
+   C'est ce qui distingue une gravure d'une étiquette : la lettre a un bord. */
+.sd-dest-label::after {
+  content: attr(data-nom);
+  position: absolute;
+  inset: 0;
+  color: transparent;
+  -webkit-text-stroke: 0.5px rgba(170, 250, 210, 0.55);
+  transform: translate(0.4px, 1.1px);
+  opacity: 0.7;
+  pointer-events: none;
+  transition: opacity 220ms ease;
+}
+
+/* Halo au sol : le pied du socle, jamais le dessus. */
+.sd-dest-halo {
+  position: absolute;
+  left: 50%;
+  bottom: -1.5%;
+  width: 104%;
+  height: 14%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(163, 230, 53, 0.5) 0%, rgba(163, 230, 53, 0) 72%);
+  opacity: 0.18;
+  transition: opacity 240ms ease, transform 240ms ease;
+  pointer-events: none;
+}
+
+
+/* --- 3bis. Les deux repères du bas de terrain -------------------------- */
+
+/* Ils étaient PEINTS dans le décor. Le décor a été nettoyé : ces cartes sont
+   donc ici, en HTML. Deux avantages concrets : le texte reste net à toutes
+   les résolutions, et le bouton d'aide devient un vrai lien. */
+.sd-bandeau {
+  position: absolute;
+  bottom: clamp(10px, 2.6%, 30px);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 0.9vw, 14px);
+  padding: clamp(7px, 0.85vw, 13px) clamp(11px, 1.3vw, 20px);
+  max-width: min(34%, 330px);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(6, 18, 30, 0.78) 0%, rgba(4, 12, 22, 0.9) 100%);
+  border: 1px solid rgba(140, 210, 255, 0.22);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.5);
+  /* Le décor respire : la carte ne capte un clic que là où elle est. */
+  pointer-events: auto;
+  text-decoration: none;
+}
+
+.sd-bandeau--securite { left: clamp(10px, 3.4%, 60px); }
+.sd-bandeau--aide     { right: clamp(10px, 3.4%, 60px); }
+
+.sd-bandeau-icone {
+  flex: 0 0 auto;
+  width: clamp(22px, 2.1vw, 34px);
+  height: auto;
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.6));
+}
+
+.sd-bandeau-texte {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.sd-bandeau-texte strong {
+  font-size: clamp(11px, 1.05vw, 16px);
+  font-weight: 700;
+  color: #f5fbff;
+  line-height: 1.15;
+}
+.sd-bandeau-texte span {
+  font-size: clamp(9px, 0.82vw, 12.5px);
+  color: rgba(206, 226, 240, 0.82);
+  line-height: 1.2;
+}
+
+.sd-bandeau--aide {
+  transition: border-color 200ms ease, transform 200ms ease;
+}
+.sd-bandeau--aide:hover {
+  border-color: rgba(163, 230, 53, 0.6);
+  transform: translateY(-1px);
+}
+.sd-bandeau--aide:focus-visible {
+  outline: 3px solid var(--sd-cyan);
+  outline-offset: 3px;
+}
+
+.sd-bandeau-pastille {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(24px, 2.2vw, 36px);
+  height: clamp(24px, 2.2vw, 36px);
+  margin-left: auto;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 30%, #7ee787 0%, #22a03c 100%);
+  color: #06300f;
+  box-shadow: 0 3px 10px rgba(34, 160, 60, 0.45);
+}
+.sd-bandeau-pastille svg { width: 62%; height: 62%; }
+
+/* Sous 900 px de large, les deux cartes se réduisent au strict nécessaire :
+   une carte de 330 px sur un écran de 700 px mangeait la moitié du terrain. */
+@media (max-width: 900px) {
+  .sd-bandeau { max-width: 46%; }
+  .sd-bandeau-texte span { display: none; }
+}
+
+/* En portrait elles n'ont pas leur place : la composition portrait est en
+   grille, et deux cartes en bas recouvriraient la carte « Accueil ». */
+.sd-scene[data-portrait] .sd-bandeau { display: none; }
 
 /* --- 4. Le ballon ------------------------------------------------------- */
 
@@ -611,137 +626,135 @@
   accent-color: var(--sd-vert);
 }
 
-/* --- 6. Barre de navigation de repli ---------------------------------- */
+/* --- 6. Barre d'onglets, en haut de la scène --------------------------- */
 
+/* Reprise de la maquette de référence : les onglets sont en haut, le logo à
+   gauche, l'onglet courant porte une pastille bleue. Le bouton de mode sombre
+   de la maquette n'est pas repris (il n'existe pas dans l'application).
+
+   La barre est posée DANS le flux, au-dessus de la scène : elle ne recouvre
+   donc aucun plot, et les plots ne peuvent pas lui voler des clics. */
 .sd-nav {
   position: relative;
   z-index: 8;
-  padding: 10px clamp(10px, 2vw, 20px) 16px;
-  background: linear-gradient(to bottom, rgba(5, 12, 24, 0) 0%, rgba(5, 12, 24, 0.92) 40%);
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: clamp(10px, 2vw, 30px);
+  padding: clamp(6px, 0.9vw, 12px) clamp(10px, 2.2vw, 28px);
+  /* Fond à peine teinté : les onglets se lisent sur l'image comme sur le noir
+     du bandeau, sans jamais devenir un « panneau » opaque. */
+  background: linear-gradient(180deg, rgba(3, 9, 20, 0.92) 0%, rgba(4, 12, 24, 0.72) 70%, rgba(4, 12, 24, 0) 100%);
+  pointer-events: auto;
 }
 
-/* Mobile : la barre flotte sur le bas de la scène au lieu de la réduire. */
-/* Portraits : le point de rupture est le MÊME que celui de useStadiumCamera
-   (`usePortrait`), sinon la géométrie et le style divergent. */
-@media (max-width: 1023px) and (orientation: portrait) {
-  /* Sur mobile, la barre est de nouveau DANS LE FLUX : posée en
-     surimpression, elle finissait par recouvrir les contrôles. La scène prend
-     la place restante (voir .sd-racine en colonne). */
-  .sd-nav {
-    position: relative;
-    padding: 6px 5px 8px;
-    background: #060f1c;
-  }
-
-  /* Deux lignes de trois puis deux : à 375 px, cinq colonnes ne laissent que
-     71 px par libellé, ce qui coupait « Transactions » en « Tran-sac-tions ».
-     Un libellé coupé n'est pas un libellé lisible. */
-  .sd-nav ul {
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-
-  .sd-nav ul li {
-    flex: 1 1 30%;
-    min-width: 0;
-  }
-
-  .sd-nav-lien {
-    width: 100%;
-    padding: 7px 6px;
-    font-size: 0.72rem;
-    min-height: 44px;
-    white-space: nowrap;
-  }
-
-  /* L'étiquette d'état fait doublon avec la destination courante affichée
-     dans la barre (aria-current) : elle est masquée sur petit écran pour
-     laisser le terrain respirer. */
-  .sd-etat {
-    display: none;
-  }
-
-  /* Barre de contrôles en HAUT du cadre : en bas, elle se glissait sous la
-     feuille de contenu et n'était plus cliquable. En haut, elle occupe la
-     bande de ciel laissée libre par le cadrage portrait. */
-  .sd-demo {
-    top: 6px;
-    bottom: auto;
-    left: 8px;
-    right: 8px;
-    max-width: none;
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 4px;
-  }
-
-  /* Les bandes laissées par le cadrage reprennent le ciel nocturne : une bande
-     noire franche au-dessus de la barre de navigation donnait l'impression
-     que la page était coupée. */
-  .sd-racine {
-    /* Le dégradé part du bas du cadre de la scène : il prolonge la pelouse
-       assombrie, sans couture visible au bord de l'image. */
-    background:
-      radial-gradient(140% 90% at 50% 62%, rgba(10, 27, 51, 0.9) 0%, rgba(5, 14, 28, 0.6) 45%, #03080f 100%);
-    /* La scène REMPLIT la hauteur : sinon elle était collée en haut et une
-       grande bande vide occupait le bas de l'écran. */
-    justify-content: flex-start;
-  }
+.sd-nav-marque {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  border-radius: 8px;
+}
+.sd-nav-marque img {
+  height: clamp(20px, 2.1vw, 30px);
+  width: auto;
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.7));
+}
+.sd-nav-marque:focus-visible {
+  outline: 2px solid var(--sd-cyan, #22d3ee);
+  outline-offset: 4px;
 }
 
 .sd-nav ul {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px 10px;
+  align-items: center;
+  gap: 2px clamp(2px, 0.6vw, 10px);
   margin: 0;
   padding: 0;
   list-style: none;
+  min-width: 0;
 }
 
 .sd-nav-lien {
-  min-height: 44px;
-  padding: 10px 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 8px clamp(8px, 1.1vw, 18px);
+  border: 0;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(8, 20, 34, 0.7);
-  color: rgba(236, 248, 255, 0.92);
+  background: transparent;
+  color: rgba(226, 240, 252, 0.82);
   font: inherit;
-  font-size: 0.82rem;
+  font-size: clamp(11px, 0.95vw, 15px);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  text-decoration: none;
   cursor: pointer;
-  transition: border-color 180ms ease, background 180ms ease;
+  transition: background 180ms ease, color 180ms ease;
 }
 
 .sd-nav-lien:hover {
-  border-color: rgba(163, 230, 53, 0.55);
-  background: rgba(16, 34, 52, 0.85);
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .sd-nav-lien:focus-visible {
   outline: 3px solid var(--sd-cyan);
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 
+/* LA PASTILLE BLEUE de la maquette : elle désigne l'onglet courant.
+   C'est du bleu électrique JASpay, pas un gris de sélection. */
 .sd-nav-lien[aria-current='page'] {
-  border-color: var(--sd-vert);
-  color: #f0ffe0;
-  background: rgba(30, 50, 20, 0.7);
+  color: #ffffff;
+  background: linear-gradient(180deg, #2f86d8 0%, #1f6fbe 100%);
+  box-shadow:
+    0 4px 14px rgba(31, 111, 190, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 
-/* Quand la scène fonctionne, la barre reste DANS LE DOM et atteignable au
-   clavier, mais discrète : les plateformes suffisent. */
+/* Quand la scène fonctionne, la barre reste lisible mais discrète : les plots
+   sont la navigation principale. Elle ne descend jamais sous 0,72 d'opacité,
+   sinon l'onglet courant ne se lit plus. */
 .sd-nav--discret {
-  padding: 4px 10px 10px;
-  opacity: 0.5;
+  opacity: 0.78;
 }
-.sd-nav--discret .sd-nav-lien {
-  font-size: 0.68rem;
-  padding: 6px 12px;
-  min-height: 36px;
-}
-.sd-nav--discret:focus-within {
+.sd-nav--discret:focus-within,
+.sd-nav--discret:hover {
   opacity: 1;
+}
+
+/* Le bouton Administration, quand il s'ajoute, se distingue sans crier. */
+.sd-nav-lien--admin {
+  color: #d9f99d;
+  box-shadow: inset 0 0 0 1px rgba(163, 230, 53, 0.42);
+}
+.sd-nav-lien--admin[aria-current='page'] {
+  color: #12240a;
+  background: linear-gradient(180deg, #c8f77a 0%, #a3e635 100%);
+}
+
+/* Écrans étroits : le logo reste, les libellés passent sur deux lignes de
+   pastilles plutôt que d'être coupés. */
+@media (max-width: 767px) {
+  .sd-nav {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 10px 10px;
+  }
+  .sd-nav ul {
+    justify-content: center;
+    row-gap: 6px;
+  }
+  .sd-nav-lien {
+    min-height: 40px;
+    padding: 7px 11px;
+    font-size: 0.78rem;
+  }
 }
 
 /* --- 7. Panneau de démonstration du contenu ---------------------------- */
@@ -928,16 +941,13 @@
   .sd-icon { width: 22px; height: 22px; }
 
   .sd-dest {
-    min-width: calc(84px / var(--sd-scale, 1));
-    min-height: calc(44px / var(--sd-scale, 1));
-  }
-
-  .sd-dest-face {
-    padding: 5px 10px 8px;
+    /* Le plot reste une cible confortable même quand la scène est étroite :
+       la zone est celle du socle, donc jamais moins large que lui. */
+    min-height: 44px;
   }
 
   .sd-dest-label {
-    font-size: 0.78rem;
+    font-size: clamp(10px, 2.4cqi, 15px);
   }
 
   .sd-titre {
@@ -962,14 +972,6 @@
     align-self: flex-start;
   }
 
-  .sd-nav {
-    padding: 8px 8px 14px;
-  }
-
-  .sd-nav-lien {
-    padding: 9px 13px;
-    font-size: 0.78rem;
-  }
 }
 
 /* Tablette : la scène garde le paysage mais les plateformes s'écartent. */
@@ -1247,25 +1249,34 @@
   z-index: 0;
 }
 
-/* Les plateformes du portrait sont plus franches : sur fond uni, un léger
-   relief suffit à les détacher, sans le halo des plots du décor. */
-.sd-scene[data-portrait] .sd-dest-face {
-  background: linear-gradient(180deg, rgba(10, 28, 44, 0.72) 0%, rgba(5, 15, 26, 0.92) 100%);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(163, 230, 53, 0.28);
+/* EN PORTRAIT, PAS DE DÉCOR EN PERSPECTIVE : le plot est donc dessiné ici.
+   Même langage que les socles peints — masse sombre, liseré vert, halo au
+   pied — mais en CSS, puisqu'il n'y a pas d'image à réutiliser. */
+.sd-scene[data-portrait] .sd-dest {
+  align-items: center;
+  padding: 0;
   border-radius: 14px;
-  /* Marges internes en fraction de la scène : la carte se réduit avec le
-     décor au lieu de rester d'une taille fixe. */
-  padding: 1.6cqi 2.6cqi 2cqi;
+  background:
+    linear-gradient(180deg, rgba(12, 30, 46, 0.97) 0%, rgba(5, 15, 26, 0.99) 100%);
+  box-shadow:
+    0 10px 26px rgba(0, 0, 0, 0.55),
+    inset 0 0 0 1.5px rgba(120, 210, 255, 0.42),
+    inset 0 -16px 24px -14px rgba(163, 230, 53, 0.7);
 }
 
-/* L'ICÔNE AUSSI SE DIMENSIONNE AVEC LA SCÈNE.
-   Elle était en pixels fixes (22 à 26 px). Sur un écran étroit — et plus
-   encore avec le zoom navigateur — elle ne suivait pas le décor : c'est ce qui
-   faisait « bouchon » et donnait le sentiment que les boutons se superposent.
-   En cqi, l'icône garde exactement le même rapport au plot, toujours. */
-.sd-scene[data-portrait] .sd-icon {
-  width: clamp(18px, 5.4cqi, 34px);
-  height: clamp(18px, 5.4cqi, 34px);
+/* Toujours la même typographie gravée, mais cadrée au CENTRE de la carte
+   puisque la carte EST le plot, et sans cisaillement : il n'y a pas de
+   perspective à suivre sur une pastille vue de face. La taille suit la
+   largeur de la carte (30 % de la scène), donc le nom tient toujours. */
+.sd-scene[data-portrait] .sd-dest-label {
+  top: 50%;
+  width: 96%;
+  transform: translate(-50%, -50%);
+  font-size: clamp(11px, calc(var(--sd-nom, 2.2cqi) * 1.34), 17px);
+  letter-spacing: 0.02em;
+}
+.sd-scene[data-portrait] .sd-dest-label::after {
+  transform: none;
 }
 
 /* Cible tactile confortable sur mobile et tablette.
@@ -1289,18 +1300,9 @@
   font-size: clamp(12px, 4.6cqi, 20px);
 }
 
-/* Le bouton Administration, quand il s'ajoute à la barre du bas, se distingue
-   sans crier : même forme, même cible tactile, un liseré d'accent. */
-.sd-nav-lien--admin {
-  border-color: rgba(163, 230, 53, 0.45);
-  color: #d9f99d;
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
 .sd-nav-lien--admin:hover {
-  background: rgba(163, 230, 53, 0.12);
+  background: rgba(163, 230, 53, 0.14);
+  color: #ecfccb;
 }
 
 /* Le bloc « JASpay / Stadium Experience » n'occupe plus aucune place visuelle :

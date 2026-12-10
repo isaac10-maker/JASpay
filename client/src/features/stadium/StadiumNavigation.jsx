@@ -1,36 +1,36 @@
 /**
- * StadiumNavigation — le repli utilisable en toutes circonstances.
+ * StadiumNavigation — la barre d'onglets, en HAUT de la scène.
  *
- * ---------------------------------------------------------------------------
- * POURQUOI UNE BARRE EN PLUS DES PLATEFORMES
- * ---------------------------------------------------------------------------
- * Les plateformes sont le cœur de l'expérience, mais elles reposent sur une
- * image de fond et des animations. Si l'image ne charge pas, si l'utilisateur
- * a désactivé les animations, s'il navigue au clavier sur un petit écran ou
- * s'il utilise un lecteur d'écran, il doit POUVOIR naviguer quand même.
+ * ===========================================================================
+ * POURQUOI ELLE SUIT LE MODÈLE DE LA MAQUETTE
+ * ===========================================================================
+ * Le propriétaire a fourni une image de référence : les onglets sont en haut,
+ * le logo JASpay à gauche, l'onglet courant porte une pastille bleue.
  *
- * Cette barre est donc :
- *   - toujours présente dans le DOM (pas d'affichage conditionnel) ;
- *   - masquée visuellement quand la scène fonctionne (`sd-nav--discret`) mais
- *     jamais `display:none`, donc toujours atteignable au clavier ;
- *   - rendue en évidence dès que les animations sont désactivées ou que la
- *     scène est en mode simplifié.
+ * Ce fichier ne fait QUE la barre d'onglets :
+ *   - le logo (image officielle, aucun logo fabriqué) ;
+ *   - les cinq destinations, dans l'ordre du décor ;
+ *   - l'entrée « Administration », ajoutée pour les comptes qui y ont droit.
+ * Le bouton de mode sombre de la maquette n'est PAS repris : il n'existe pas
+ * dans l'application, l'ajouter aurait été un faux contrôle.
  *
- * C'est un vrai <nav> avec une liste de liens : la structure attendue par les
- * technologies d'assistance.
+ * ===========================================================================
+ * CE QU'ELLE N'EST PAS
+ * ===========================================================================
+ * Ce n'est pas un doublon des plots : les plots restent la navigation
+ * principale de la scène. Cette barre est le REPLI accessible — clavier,
+ * lecteur d'écran, animations désactivées, écran trop petit — et c'est aussi
+ * le repère visuel qui dit en permanence où l'on se trouve.
+ *
+ * Elle est toujours dans le DOM (jamais `display: none`), donc toujours
+ * atteignable au clavier, même quand les plots suffisent.
  */
 
 import { memo } from 'react';
 import { Link } from 'react-router-dom';
 import { DESTINATIONS } from './stadium';
+import logoJaspay from '../../assets/images/stadium/stadium-logo.webp';
 
-/**
- * `avecAdministration` : les comptes administrateur voyaient autrefois six
- * entrées (les cinq destinations + l'administration). Le propriétaire ne veut
- * ni sixième plateforme, ni sixième trajet de ballon : le bouton est donc
- * ajouté ICI, dans la même barre, à la suite des autres, sans toucher au
- * décor ni aux trajectoires. Les autres comptes ne le voient pas.
- */
 function StadiumNavigation({
   destinationCourante,
   onChoisir,
@@ -42,6 +42,12 @@ function StadiumNavigation({
       className={`sd-nav${visible ? '' : ' sd-nav--discret'}`}
       aria-label="Destinations du stade"
     >
+      {/* Le logo est un lien vers l'accueil : c'est le comportement attendu
+          d'un logotype, et il donne une cible de retour toujours disponible. */}
+      <Link to="/" className="sd-nav-marque" aria-label="JASpay — accueil">
+        <img src={logoJaspay} alt="JASpay" width="1290" height="200" />
+      </Link>
+
       <ul>
         {DESTINATIONS.map((d) => (
           <li key={d.id}>
