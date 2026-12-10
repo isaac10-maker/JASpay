@@ -32,6 +32,7 @@ import { DESTINATIONS } from './stadium';
 import logoJaspay from '../../assets/images/stadium/stadium-logo.webp';
 import { Icone, ICONE_DESTINATION } from './stadiumIcons';
 import StadiumNotifications from './StadiumNotifications';
+import StadiumAnnonces from './StadiumAnnonces';
 
 function StadiumNavigation({
   destinationCourante,
@@ -42,6 +43,10 @@ function StadiumNavigation({
   notifications = [],
 }) {
   return (
+    /* Le bandeau défilant est un FRÈRE du nav, collé à son bas : il occupe
+       l'espace entre les onglets et le bloc « Bienvenue sur JASpay », au lieu
+       d'être posé sur le ciel du décor. */
+    <div className="sd-nav-ensemble">
     <nav
       className={`sd-nav${visible ? '' : ' sd-nav--discret'}`}
       aria-label="Destinations du stade"
@@ -96,6 +101,8 @@ function StadiumNavigation({
         </Link>
       </div>
     </nav>
+    <StadiumAnnonces />
+    </div>
   );
 }
 

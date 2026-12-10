@@ -33,6 +33,17 @@ const DECOR_LARGEUR = DECOR.width;
 const DECOR_HAUTEUR = DECOR.height;
 
 /**
+ * Ancre verticale du décor — la même valeur que `object-position` dans
+ * stadium.css.
+ *
+ * 100 % = le décor est calé sur le BAS. Tout le rognage se fait donc dans le
+ * ciel, et l'on garde ce qui compte : les socles, le ballon et le slogan gravé
+ * (« Plus qu'une plateforme, une équipe avec vous ! »), qui était coupé par le
+ * bas de l'écran quand on calait au centre.
+ */
+const POSITION_Y = 1;
+
+/**
  * Échelle du décor, calculée pour qu'il ne découvre JAMAIS de vide.
  *
  * La caméra décale le décor en sens inverse de la parallaxe ; sans marge, ce
@@ -88,15 +99,32 @@ function echelleCouverture(scene) {
  * Sur un écran plus haut que le décor, le cadre reste la scène entière (le
  * décor est agrandi pour couvrir la hauteur) : comportement inchangé.
  */
+/**
+ * LE CADRE — le rectangle où le décor est RÉELLEMENT dessiné à l'écran.
+ *
+ * Le décor est en `object-fit: cover` : il remplit la scène, donc il n'y a
+ * plus aucune bande latérale. En contrepartie, l'image déborde dans un sens
+ * (elle est plus « haute » que l'écran 16:9 d'un portable) et cette partie est
+ * rognée. Ce rognage est pris dans le CIEL, jamais dans le terrain : voir
+ * `object-position` (92 %).
+ *
+ * Les plots doivent rester posés sur leurs socles peints. Ils sont donc placés
+ * dans CE rectangle — l'image affichée — et non dans la scène : un plot à
+ * 5,81 % est à 5,81 % de l'image, même si celle-ci dépasse de l'écran.
+ */
 function cadreDuDecor(scene, portrait) {
   if (!scene || !scene.width || !scene.height) return null;
-  if (portrait) return { left: 0, width: scene.width, hauteur: scene.height };
+  if (portrait) return { left: 0, top: 0, width: scene.width, height: scene.height };
   const ratioDecor = DECOR_LARGEUR / DECOR_HAUTEUR;
-  const largeurImage = Math.min(scene.width, scene.height * ratioDecor);
+  // Même règle que `object-fit: cover` : on prend le plus grand facteur.
+  const largeurImage = Math.max(scene.width, scene.height * ratioDecor);
+  const hauteurImage = largeurImage / ratioDecor;
   return {
     left: (scene.width - largeurImage) / 2,
+    // Même règle que `object-position: center bottom`.
+    top: (scene.height - hauteurImage) * POSITION_Y,
     width: largeurImage,
-    hauteur: scene.height,
+    height: hauteurImage,
   };
 }
 
@@ -176,16 +204,7 @@ function StadiumScene({ camera, simplifie = false, children }) {
       {/* En portrait il n'y a pas de décor en perspective à combler : ce
           calque flouté ne servirait à rien et pèserait 240 Ko sur le forfait
           mobile. Il n'est donc chargé qu'en mode scène. */}
-      {!portrait && (
-        <img
-          className="sd-decor-fond"
-          data-simplifie={simplifie || undefined}
-          src={decorPaysage}
-          alt=""
-          aria-hidden="true"
-          draggable="false"
-        />
-      )}
+
       {/* EN PORTRAIT, PAS DE DÉCOR EN PERSPECTIVE.
           Le décor est une image en perspective vue de face, dessinée pour un
           écran large. Recadrée sur 550 px de large, elle grossit tellement que
@@ -198,7 +217,16 @@ function StadiumScene({ camera, simplifie = false, children }) {
           grille lisible (voir PORTRAIT_LAYOUT). Bonus : la vue portrait du
           décor, qui pèse 111 Ko, n'est plus téléchargée sur mobile — c'est
           autant de gagné pour le temps de chargement. */}
+      {/* LE DÉCOR EST LÉGÈREMENT AGRANDI (4 %) POUR QUE SES BORDS SORTENT DE
+          L'ÉCRAN. C'est le prix de la continuité : sans cette marge, le décor
+          en `contain` laissait deux bandes sur les côtés, que le propriétaire
+          ne veut plus voir — ni floues, ni assombries. Les 4 % sont pris sur le
+          ciel et l'herbe du premier plan : mesuré, aucun socle n'est rogné
+          (le plus excentré commence à 5,8 % de l'image).
+          Les plots restent positionnés dans `.sd-cadre`, c'est-à-dire dans
+          l'image RÉELLEMENT affichée : ils ne bougent donc pas d'un pixel. */}
       {!portrait && (
+      <div className="sd-decor-zoom" aria-hidden="true">
       <picture>
         {/* Le décor change de FICHIER selon le cadrage : en portrait c'est un
             recadrage dédié (550×764), pas le paysage réduit. Le choix suit
@@ -222,6 +250,7 @@ function StadiumScene({ camera, simplifie = false, children }) {
           draggable="false"
         />
       </picture>
+      </div>
       )}
 
       {/* Voile : garantit le contraste des textes qui passent par-dessus,
@@ -229,37 +258,17 @@ function StadiumScene({ camera, simplifie = false, children }) {
           vers le bas où se trouve la navigation. */}
       <div className="sd-voile" aria-hidden="true" />
 
-      {/* BANDES LATÉRALES — elles vivent UNIQUEMENT hors du cadre : elles
-          assombrissent la continuité du stade sur les côtés sans jamais
-          toucher le décor ni passer sur un plot. */}
-      {cadre && cadre.left > 0.5 && (
-        <>
-          <div
-            className="sd-bande sd-bande--g"
-            aria-hidden="true"
-            style={{ width: `${cadre.left}px` }}
-          />
-          <div
-            className="sd-bande sd-bande--d"
-            aria-hidden="true"
-            style={{ width: `${cadre.left}px` }}
-          />
-        </>
-      )}
-
-      <div className="sd-contenu" data-pret={contenuPret ? 'true' : undefined}>
-        {/* TOUT LE CONTENU VIT DANS LE CADRE DU DÉCOR, pas dans l'écran.
-            C'est ce qui garantit qu'aucun plot ne déborde sur une bande. */}
-        <div
-          className="sd-cadre"
-          style={cadre ? {
-            left: `${cadre.left}px`,
-            width: `${cadre.width}px`,
-            height: `${cadre.hauteur}px`,
-          } : undefined}
-        >
-          {children}
-        </div>
+      <div
+        className="sd-contenu"
+        data-pret={contenuPret ? 'true' : undefined}
+        style={cadre ? {
+          '--sd-cadre-left': `${cadre.left}px`,
+          '--sd-cadre-top': `${cadre.top}px`,
+          '--sd-cadre-width': `${cadre.width}px`,
+          '--sd-cadre-height': `${cadre.height}px`,
+        } : undefined}
+      >
+        {children}
       </div>
     </div>
   );

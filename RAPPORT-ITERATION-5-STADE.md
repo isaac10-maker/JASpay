@@ -444,3 +444,73 @@ notifications sont inchangés.
 cohérence **4/4**, phase 3 **9/9**, **40 trajectoires** sans traversée,
 9 pages × 3 formats **TOUT EST VERT**, ESLint **0**, `npm test` **52/52**,
 build de production OK.
+
+---
+
+# ITÉRATION 11 — continuité du terrain, bandeau des annonces sous les onglets
+
+## 1. « Je ne veux pas du tout les zones latérales »
+
+**Décision.** Les bandes latérales n'existent plus : le décor **remplit l'écran**.
+
+| Avant | Après |
+|---|---|
+| `object-fit: contain` + calque de comblement + ombre latérale | `object-fit: cover`, **aucun** calque de comblement, **aucune** bande |
+| deux zones visibles sur les côtés | le terrain continue jusqu'aux bords de l'écran |
+
+**Le prix, et comment il est payé.** `cover` rogne forcément dans un sens : le
+décor (2,19:1) est plus large que l'écran d'un portable (16:9). Sur 1536×720,
+environ 16 % de la hauteur de l'image est rognée — mais **uniquement dans le
+ciel** : l'ancrage est en bas (`object-position: center bottom`), donc on perd
+les confettis du haut, jamais le terrain, jamais le slogan.
+
+**Les plots ne bougent pas.** Le calque des plots (`.sd-plots`) et celui du
+ballon (`.sd-ball-calque`) ne sont plus placés sur l'**écran** mais sur le
+**rectangle exact de l'image affichée**, transmis en variables CSS
+(`--sd-cadre-left/top/width/height`, calculés par `cadreDuDecor` avec la même
+règle que `object-fit: cover`). Un plot à 5,81 % est à 5,81 % de l'image : il
+reste posé sur son socle peint, et cela se voit à l'œil sur les captures
+(les cinq libellés sont sur leurs socles, aucun n'est coupé).
+
+## 2. Le bandeau défilant des annonces du jour
+
+Il existait déjà (`components/MenuMarquee.jsx`), mais **uniquement sur les
+pages intérieures** : l'accueil du stade n'utilise pas `PageShell`. Le nouveau
+`features/stadium/StadiumAnnonces.jsx` :
+
+- lit **la même table** `announcements` (type `marquee`), avec **la même règle
+  de jour** (`display_days`, 1 = lundi … 7 = dimanche, `NULL` = tous les jours) ;
+- reprend les mêmes messages de secours si l'administrateur n'a rien défini,
+  pour que l'accueil et les pages intérieures ne racontent pas deux choses
+  différentes ;
+- se place **juste sous les onglets**, dans l'espace libre au-dessus du bloc
+  « Bienvenue sur JASpay » : header et bandeau forment un seul bloc en haut de
+  page (`.sd-nav-ensemble`) ;
+- respecte `prefers-reduced-motion` : le défilement s'arrête et les messages
+  s'affichent à plat.
+
+Mesuré : bandeau de 60 à 90 px, titre à 104 px, socle le plus haut à 279 px —
+aucun recouvrement.
+
+## 3. Tests
+
+`uitest/verif-iteration11.mjs` — **40/40** (nouveau), sur 1536×720, 1440×900,
+1920×864 et 1366×768, plus mobile 390 :
+
+| Contrôle | Résultat |
+|---|---|
+| Le décor couvre toute la largeur (aucune bande) | PASS ×4 |
+| Aucun calque de bande ni de comblement | PASS ×4 |
+| Les 5 plots sont dans l'image, aucun coupé | PASS ×4 |
+| Le slogan gravé n'est pas rogné | PASS ×4 |
+| Bandeau collé sous le header, sans recouvrir le titre | PASS ×4 |
+| Le bandeau défile (`sd-annonces-defile`) | PASS ×4 |
+| Les annonces de l'administrateur sont reprises | PASS |
+| Mobile : bandeau fin (22 px), aucun débordement | PASS |
+| Aucune erreur console | PASS |
+
+Série complète : `verif-iteration9` **38/38** (mis à jour : il vérifie désormais
+l'absence de bande et `object-fit: cover`), `iteration8` **10/10**,
+`iteration7` **15/15**, `iteration5` **16/16**, cohérence **4/4**, phase 3
+**9/9**, **40 trajectoires** sans traversée, 9 pages × 3 formats **TOUT EST
+VERT**, ESLint **0**, `npm test` **52/52**, build OK.

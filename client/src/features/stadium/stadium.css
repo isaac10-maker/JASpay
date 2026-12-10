@@ -92,37 +92,7 @@
 
 /* Fond cinéma : même image, très agrandie et floutée, derrière la scène.
    Il comble les bandes du cadrage sans rien inventer. */
-/* Le fond de comblement n'est JAMAIS flou — ni ici, ni en mode simplifié.
-   Un `blur()` de 26 px appliqué aux bords produisait exactement ce que le
-   propriétaire reprochait : deux zones laiteuses à gauche et à droite de
-   l'écran. La même image, simplement assombrie, suffit à combler les bandes
-   et se lit comme la continuité du stade. */
-.sd-decor-fond[data-simplifie] {
-  filter: brightness(0.32) saturate(0.7);
-  transform: scale(1.06);
-}
 
-.sd-decor-fond {
-  /* Absolu DANS la scène : le fond cinéma ne doit jamais déborder sur la page.
-     (Une version `fixed` recouvrait tout le viewport, feuille de contenu et
-     barre de navigation comprises.) Les bandes du cadrage sont comblées à
-     l'intérieur de la scène. */
-  position: absolute;
-  inset: -4%;
-  width: 108%;
-  height: 108%;
-  object-fit: cover;
-  /* AUCUN flou latéral. Le décor principal est en `contain` : sur un écran
-     plus large que lui, il laisse deux bandes sur les côtés. Ces bandes sont
-     comblées par la MÊME image agrandie, assombrie et non floutée. Un `blur`
-     ici donnait deux taches laiteuses sur les bords — retiré définitivement.
-     Le seul flou autorisé de la scène reste l'ombre portée du ballon. */
-  filter: brightness(0.64) saturate(0.95);
-  transform: scale(1.06);
-  pointer-events: none;
-  user-select: none;
-  z-index: 0;
-}
 
 .sd-decor {
   /* Agrandissement calcule pour couvrir la hauteur de l'ecran (voir
@@ -134,26 +104,22 @@
   inset: 0;
   width: 100%;
   height: 100%;
-  /* `contain` : la composition du décor est montrée ENTIÈRE. Avec `cover`,
-     les plateformes des bords étaient rognées et deux destinations
-     devenaient invisibles sur un écran 16:9. */
-  object-fit: contain;
-  object-position: center center;
+  /* `cover` : le décor remplit son conteneur, qui est déjà agrandi de 4,5 %.
+     Avant, `contain` laissait deux bandes latérales — visibles, floues puis
+     assombries, jamais acceptables. Les plateformes ne sont pas rognées pour
+     autant : le cadre des plots reproduit exactement le même agrandissement. */
+  object-fit: cover;
+  /* L'image est rognée dans le CIEL (confettis), jamais dans le terrain : sur
+     un écran 16:9 elle est un peu plus haute que la scène, et cette hauteur en
+     trop part vers le haut. Le slogan gravé, les socles et le ballon restent
+     entièrement visibles — et les deux bandes latérales n'existent plus. */
+  object-position: center bottom;
   z-index: 1;
   /* Le décor est le calque lointain : il se déplace lentement. */
   transform-origin: 50% 55%;
   will-change: transform;
   user-select: none;
   -webkit-user-drag: none;
-  /* Le décor reste NET jusqu'à 2 % de ses bords, où il s'éteint très
-     progressivement : c'est ce qui supprime la couture verticale avec les
-     bandes. Ce masque ne délavait les socles que du temps où les plots étaient
-     positionnés sur l'ÉCRAN ; ils vivent désormais dans `.sd-cadre`, donc
-     strictement à l'intérieur de l'image, loin de ces 2 %. */
-  -webkit-mask-image: linear-gradient(to right,
-    transparent 0, #000 4.5%, #000 95.5%, transparent 100%);
-  mask-image: linear-gradient(to right,
-    transparent 0, #000 4.5%, #000 95.5%, transparent 100%);
 }
 
 /* Voile de contraste : très léger en haut (le ciel est déjà sombre), un peu
@@ -172,33 +138,19 @@
                     rgba(4, 10, 22, 0.1) 72%, rgba(4, 10, 22, 0.5) 100%);
 }
 
-/* LES DEUX BANDES du cadrage. Posées exactement dans la marge (largeur
-   calculée en JS), elles n'ont aucun contact avec l'image, les socles ni les
-   titres : elles assombrissent la continuité du stade, rien d'autre. */
-.sd-bande {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  pointer-events: none;
-  z-index: 3;
-  background: linear-gradient(to right,
-    rgba(2, 6, 14, 0.55) 0%, rgba(2, 6, 14, 0.18) 70%, rgba(2, 6, 14, 0) 100%);
-}
-.sd-bande--g { left: 0; }
-.sd-bande--d { right: 0; transform: scaleX(-1); }
 
 /* LE CADRE DU DÉCOR : la scène des plots.
    Sa largeur et sa position viennent du rectangle où l'image est réellement
    dessinée (`cadreDuDecor`). Un plot à 5,81 % est donc à 5,81 % de L'IMAGE,
    jamais de l'écran : c'est ce qui empêche « Dépôt » et « Mon compte » de
    déborder sur une bande quand l'écran est plus large que le décor. */
-.sd-cadre {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
+/* Le cadre est transmis par des variables CSS : chaque couche de contenu s'en
+   sert pour se superposer EXACTEMENT sur l'image affichée. */
+.sd-contenu {
+  --sd-cadre-left: 0px;
+  --sd-cadre-top: 0px;
+  --sd-cadre-width: 100%;
+  --sd-cadre-height: 100%;
 }
 
 /* --- 2. Couche de déplacement (plateformes + ballon) -------------------- */
@@ -231,8 +183,13 @@
 
 /* Les plots : calque immobile, z-index au-dessus du ballon. */
 .sd-plots {
+  /* Le rectangle de l'IMAGE affichée, pas celui de l'écran : c'est ce qui pose
+     chaque plot sur son socle peint, même quand le décor déborde. */
   position: absolute;
-  inset: 0;
+  left: var(--sd-cadre-left);
+  top: var(--sd-cadre-top);
+  width: var(--sd-cadre-width);
+  height: var(--sd-cadre-height);
   z-index: 2;
   /* Aucune transformation, jamais : les titres sont ancrés ici. */
   transform: none;
@@ -243,7 +200,10 @@
    socle sans jamais passer par-dessus un titre. */
 .sd-ball-calque {
   position: absolute;
-  inset: 0;
+  left: var(--sd-cadre-left);
+  top: var(--sd-cadre-top);
+  width: var(--sd-cadre-width);
+  height: var(--sd-cadre-height);
   z-index: 1;
   pointer-events: none;
 }
@@ -689,8 +649,13 @@
 /* Il est posé dans la couche FIXE (`.sd-fixe`), celle que ni la caméra ni le
    trajet du ballon ne transforment : le titre ne bouge donc JAMAIS. */
 .sd-titre {
+  /* Positionné DANS LE CADRE DE L'IMAGE, exactement sur le mot gravé dans le
+     décor : il ne peut donc pas dériver quand l'écran change de forme. */
   position: absolute;
-  top: 4.5%;
+  /* Le bloc est ancré EN HAUT, juste sous le header et son bandeau, au-dessus
+     des socles : l'image étant calée sur le bas, le ciel libre au-dessus des
+     plots est toujours plus haut que ce bloc. */
+  top: 2.2%;
   left: 50%;
   transform: translateX(-50%);
   z-index: 3;
@@ -763,6 +728,80 @@
 
 /* Palette imposée par la direction artistique. Elle est déclarée ici pour que
    le header et les plots parlent exactement la même langue. */
+/* Le header et le bandeau défilant forment UN SEUL bloc en haut de page : le
+   bandeau vient juste sous les onglets, dans l'espace libre au-dessus du
+   décor. Il ne flotte pas sur le ciel, il ne recouvre pas le titre. */
+.sd-nav-ensemble {
+  position: relative;
+  z-index: 8;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+/* --- Le bandeau défilant des annonces du jour --------------------------- */
+.sd-annonces {
+  position: relative;
+  overflow: hidden;
+  /* Même verre que le header, un ton plus bas : on lit une continuité, pas un
+     second bandeau collé. */
+  background: linear-gradient(180deg, rgba(6, 19, 38, 0.94) 0%, rgba(8, 26, 48, 0.88) 100%);
+  -webkit-backdrop-filter: blur(8px) saturate(1.1);
+  backdrop-filter: blur(8px) saturate(1.1);
+  border-bottom: 1px solid rgba(0, 217, 255, 0.18);
+  /* Fine ligne de lumière, comme le filet du header. */
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.sd-annonces-piste {
+  display: flex;
+  width: max-content;
+  align-items: center;
+  gap: clamp(28px, 4vw, 64px);
+  padding: clamp(4px, 0.5vw, 7px) 0;
+  animation: sd-annonces-defile var(--sd-annonces-duree, 30s) linear infinite;
+}
+
+/* Sans mouvement : le bandeau ne défile pas, il reste lisible. */
+.sd-annonces-piste--fige {
+  animation: none;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: 100%;
+  padding-inline: 12px;
+}
+
+@keyframes sd-annonces-defile {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(-50%, 0, 0); }
+}
+
+.sd-annonces-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+  font-size: clamp(0.66rem, 0.8vw, 0.8rem);
+  line-height: 1.25;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.sd-annonces-etoile {
+  flex: 0 0 auto;
+  width: 11px;
+  height: 11px;
+  color: var(--sd-vert, #a3ff12);
+}
+
+.sd-annonces-puce {
+  color: rgba(0, 217, 255, 0.45);
+  margin-left: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sd-annonces-piste { animation: none; flex-wrap: wrap; justify-content: center; width: 100%; }
+}
+
 .sd-nav {
   --sd-blanc: #ffffff;
   --sd-nuit: #061326;
@@ -771,8 +810,7 @@
   --sd-vert: #a3ff12;
 
   position: relative;
-  z-index: 8;
-  flex: 0 0 auto;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1306,13 +1344,6 @@
     object-position: center center;
   }
 
-  /* En portrait, le fond flouté affichait des lettres géantes très visibles
-     dans les bandes. On le remplace par le dégradé de nuit du stade : sobre,
-     et sans coût de calcul. */
-  .sd-decor-fond {
-    display: none;
-  }
-
   .sd-scene {
     background:
       radial-gradient(140% 90% at 50% 62%, rgba(10, 27, 51, 0.9) 0%, rgba(5, 14, 28, 0.6) 45%, #03080f 100%);
@@ -1432,10 +1463,6 @@
     max-height: calc(100svh - 96px);
     flex: 0 1 auto;
     width: 100%;
-  }
-
-  .sd-decor-fond {
-    display: none;
   }
 
   .sd-scene {
