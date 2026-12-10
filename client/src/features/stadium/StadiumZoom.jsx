@@ -29,7 +29,7 @@
  */
 
 import { useEffect, useRef } from 'react';
-import { iconeScene } from './stadiumIcons';
+import { Icone, ICONE_DESTINATION } from './stadiumIcons';
 
 /** Durée du zoom, alignée sur l'animation CSS `sd-zoom-entree`. */
 const DUREE_ZOOM = 640;
@@ -61,11 +61,11 @@ export default function StadiumZoom({ destination, reduireMouvement = false, onT
 
   return (
     <div className="sd-voile-zoom" role="presentation" aria-hidden="true">
-      {/* L'icône agrandie est l'image 3D de la destination, la même famille
-          que celles de la barre : le zoom dit « j'entre dans le portefeuille »,
-          il ne change pas de langage graphique au dernier moment. */}
+      {/* L'icône agrandie vient du MÊME système que celles de la barre : le
+          zoom dit « j'entre dans le portefeuille » sans changer de langage
+          graphique au dernier moment. */}
       <span className="sd-zoom-icone">
-        <img src={iconeScene(destination.id)} alt="" aria-hidden="true" />
+        <Icone nom={ICONE_DESTINATION[destination.id] || 'home'} className="sd-zoom-glyphe" />
       </span>
       <span className="sd-zoom-nom">{destination.label}</span>
     </div>

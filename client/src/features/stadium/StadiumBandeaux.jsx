@@ -23,7 +23,7 @@
  */
 
 import { memo } from 'react';
-import { securite, support } from './stadiumIcons';
+import { Icone } from './stadiumIcons';
 
 /** Numéro de support affiché par la maquette (lien wa.me, pas un appel API). */
 const SUPPORT_WHATSAPP = 'https://wa.me/22897289785';
@@ -32,7 +32,7 @@ function StadiumBandeaux() {
   return (
     <>
       <div className="sd-bandeau sd-bandeau--securite">
-        <img src={securite} alt="" aria-hidden="true" className="sd-bandeau-icone" />
+        <Icone nom="shield" className="sd-bandeau-icone" />
         <span className="sd-bandeau-texte">
           <strong>Sécurisé &amp; Fiable</strong>
           <span>Vos transactions sont protégées</span>
@@ -46,7 +46,7 @@ function StadiumBandeaux() {
         rel="noopener noreferrer"
         aria-label="Besoin d'aide ? Contacter le support sur WhatsApp"
       >
-        <img src={support} alt="" aria-hidden="true" className="sd-bandeau-icone" />
+        <Icone nom="headset" className="sd-bandeau-icone" />
         <span className="sd-bandeau-texte">
           <strong>Besoin d&apos;aide ?</strong>
           <span>Contactez notre support</span>

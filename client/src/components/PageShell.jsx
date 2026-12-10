@@ -10,7 +10,7 @@ import jaspayMark from '../assets/images/logos/jaspay-mark.png';
 import MenuMarquee from './MenuMarquee';
 // Les mêmes icônes 3D que le stade : un onglet garde son pictogramme partout
 // dans l'application. Aucune requête réseau, ce sont des fichiers du bundle.
-import { ICONES_APP } from '../features/stadium/stadiumIcons';
+import { Icone } from '../features/stadium/stadiumIcons';
 import fondPages from '../assets/images/stadium/stadium-fond-pages.webp';
 import fondPagesPortrait from '../assets/images/stadium/stadium-fond-pages-portrait.webp';
 
@@ -40,11 +40,11 @@ export default function PageShell({ children, maxWidth = 'max-w-7xl' }) {
   const isAdminOrAgent = isSuperAdmin || isAdmin || isAgent || isModerator;
 
   const links = [
-    { to: '/', label: 'Accueil', end: true, icone: null },
-    { to: '/depot', label: 'Dépôt', icone: ICONES_APP.pieces },
-    { to: '/retrait', label: 'Retrait', icone: null },
-    { to: '/transactions', label: 'Mes transactions', icone: ICONES_APP.engrenage },
-    { to: '/saved-numbers', label: 'Mes numéros', icone: null },
+    { to: '/', label: 'Accueil', end: true, icone: 'home' },
+    { to: '/depot', label: 'Dépôt', icone: 'wallet' },
+    { to: '/retrait', label: 'Retrait', icone: 'upload' },
+    { to: '/transactions', label: 'Mes transactions', icone: 'history' },
+    { to: '/saved-numbers', label: 'Mes numéros', icone: 'notebook' },
   ];
 
   return (
@@ -133,9 +133,7 @@ export default function PageShell({ children, maxWidth = 'max-w-7xl' }) {
                       }`
                     }
                   >
-                    {link.icone && (
-                      <img src={link.icone} alt="" aria-hidden="true" className="h-4 w-4 object-contain" />
-                    )}
+                    {link.icone && <Icone nom={link.icone} className="h-4 w-4 shrink-0" />}
                     {link.label}
                   </NavLink>
                 ))}

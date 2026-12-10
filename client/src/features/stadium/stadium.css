@@ -211,7 +211,13 @@
   -webkit-tap-highlight-color: transparent;
   border-radius: 6% / 8%;
   transition: filter 240ms ease;
-  will-change: filter;
+  /* AUCUN `will-change: transform` : le bouton n'est jamais transformé, et en
+     faire un calque à part est exactement ce qui peut décrocher le texte de
+     son socle pendant qu'un autre calque défile. */
+  will-change: auto;
+  /* Le repère local du titre est CE bouton : `left/top` du libellé se mesure
+     donc en % du plot, jamais de la scène. */
+  contain: layout style;
 }
 
 /* Survol : le socle s'éclaire franchement, sans se déplacer. Le déplacement
@@ -247,9 +253,6 @@
 .sd-dest[data-selectionne] {
   filter: brightness(1.12);
 }
-.sd-dest[data-selectionne] .sd-dest-label::after {
-  opacity: 1;
-}
 .sd-dest[data-selectionne] .sd-dest-halo {
   opacity: 0.85;
 }
@@ -266,54 +269,41 @@
    cisaillement reprennent l'inclinaison de la face (voir plus bas).
    --------------------------------------------------------------------------- */
 .sd-dest-label {
+  /* ANCRAGE STRICT DANS LE PLOT.
+     `position: absolute` + `left/top` en pourcentage du PADRE (le bouton, qui
+     est exactement le socle) : le titre ne peut pas se désolidariser du plot.
+     Il n'est ni dans la couche du ballon, ni dans un calque transformé par la
+     caméra, et aucune animation ne le vise — donc il ne bouge JAMAIS quand la
+     balle roule. */
   position: absolute;
-  /* La face avant du socle se situe à ~68 % de la hauteur du rectangle du
-     plot pour les cinq destinations (mesuré sur le décor : 66,6 % pour les
-     plots du fond, 70,7 % pour « Accueil »). Un seul chiffre suffit donc, et
-     il vaut mieux qu'une valeur par plot : le nom reste au même endroit
-     relatif quand l'écran change. */
   top: 68%;
   left: 50%;
   transform: translate(-50%, -50%) skewX(-4deg);
-  width: 92%;
+  width: 94%;
   text-align: center;
-  /* Fraction de la largeur de la SCÈNE (cqi) : le nom garde le même rapport
-     au socle quelle que soit la taille de l'écran. */
-  /* La taille suit la LARGEUR DU PLOT, pas celle de l'écran : c'est la seule
-     façon qu'un nom tienne sur un petit socle du fond comme sur un grand socle
-     du premier plan. `--sd-nom` est posée par le composant (voir
-     StadiumDestination). */
+  margin: 0;
+  /* La taille suit la largeur du plot (`--sd-nom` posée par le composant). */
   font-size: clamp(9px, var(--sd-nom, 1.3cqi), 18px);
   font-weight: 800;
   letter-spacing: 0.03em;
   line-height: 1;
   white-space: nowrap;
+  /* BLANC PUR — la consigne est explicite, et c'est aussi le meilleur
+     contraste sur un socle sombre. */
   color: #ffffff;
-  /* Le creux : une ombre NOIRE juste au-dessus (la lettre s'enfonce), l'arête
-     lumineuse juste en dessous, et un halo vert très diffus. */
+  /* Le creux : ombre noire au-dessus (la lettre s'enfonce), arête claire en
+     dessous (le bord accroche la lumière), halo sombre pour le contraste. */
   text-shadow:
-    0 -1px 0 rgba(0, 0, 0, 0.95),
-    0 1px 0 rgba(210, 255, 226, 0.35),
-    1px 0 0 rgba(0, 0, 0, 0.6),
-    -1px 0 0 rgba(0, 0, 0, 0.6),
-    0 2px 5px rgba(0, 0, 0, 0.95),
-    0 0 10px rgba(0, 0, 0, 0.85),
-    0 0 18px rgba(120, 232, 175, 0.5);
+    0 1px 2px rgba(0, 0, 0, 0.98),
+    0 -1px 0 rgba(0, 0, 0, 0.9),
+    0 0 7px rgba(0, 0, 0, 0.9),
+    0 0 16px rgba(140, 240, 190, 0.32);
 }
 
-/* Liséré néon : une copie du texte, éclaircie, très légèrement décalée.
-   C'est ce qui distingue une gravure d'une étiquette : la lettre a un bord. */
-.sd-dest-label::after {
-  content: attr(data-nom);
-  position: absolute;
-  inset: 0;
-  color: transparent;
-  -webkit-text-stroke: 0.5px rgba(170, 250, 210, 0.55);
-  transform: translate(0.4px, 1.1px);
-  opacity: 0.7;
-  pointer-events: none;
-  transition: opacity 220ms ease;
-}
+/* Le liséré n'est plus un CONTOUR de glyphe.
+   `-webkit-text-stroke` de 0,5 px sur un corps de 13 px recouvrait les deux
+   tiers de la lettre : le blanc pur virait au gris-vert. La gravure est portée
+   uniquement par `text-shadow`, qui laisse le glyphe entièrement blanc. */
 
 /* Halo au sol : le pied du socle, jamais le dessus. */
 .sd-dest-halo {
@@ -626,15 +616,17 @@
   accent-color: var(--sd-vert);
 }
 
-/* --- 6. Barre d'onglets, en haut de la scène --------------------------- */
+/* --- 6. Header du stade, calé sur la maquette de référence --------------- */
 
-/* Reprise de la maquette de référence : les onglets sont en haut, le logo à
-   gauche, l'onglet courant porte une pastille bleue. Le bouton de mode sombre
-   de la maquette n'est pas repris (il n'existe pas dans l'application).
-
-   La barre est posée DANS le flux, au-dessus de la scène : elle ne recouvre
-   donc aucun plot, et les plots ne peuvent pas lui voler des clics. */
+/* Palette imposée par la direction artistique. Elle est déclarée ici pour que
+   le header et les plots parlent exactement la même langue. */
 .sd-nav {
+  --sd-blanc: #ffffff;
+  --sd-nuit: #061326;
+  --sd-stade: #0b2545;
+  --sd-cyan: #00d9ff;
+  --sd-vert: #a3ff12;
+
   position: relative;
   z-index: 8;
   flex: 0 0 auto;
@@ -643,9 +635,25 @@
   justify-content: space-between;
   gap: clamp(8px, 1.4vw, 22px);
   padding: clamp(5px, 0.8vw, 10px) clamp(10px, 1.6vw, 22px);
-  /* Fond à peine teinté : les onglets se lisent sur l'image comme sur le noir
-     du bandeau, sans jamais devenir un « panneau » opaque. */
-  background: linear-gradient(180deg, rgba(3, 9, 20, 0.92) 0%, rgba(4, 12, 24, 0.72) 70%, rgba(4, 12, 24, 0) 100%);
+
+  /* Fond bleu nuit très sombre, légèrement transparent : le haut du décor
+     reste perceptible sans jamais gêner la lecture. */
+  background: linear-gradient(
+    180deg,
+    rgba(6, 19, 38, 0.96) 0%,
+    rgba(11, 37, 69, 0.82) 100%
+  );
+  /* Verre discret : 8 px de flou, pas de flou massif qui salirait le logo. */
+  -webkit-backdrop-filter: blur(8px) saturate(1.15);
+  backdrop-filter: blur(8px) saturate(1.15);
+
+  /* Filets fins et lumineux : un cyan très bas au-dessus, plus marqué en
+     dessous — c'est lui qui « pose » le header sur le terrain. */
+  border-top: 1px solid rgba(0, 217, 255, 0.18);
+  border-bottom: 1px solid rgba(0, 217, 255, 0.34);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.04) inset,
+    0 10px 28px rgba(2, 8, 18, 0.55);
   pointer-events: auto;
 }
 
@@ -657,12 +665,12 @@
   border-radius: 8px;
 }
 .sd-nav-marque img {
-  height: clamp(20px, 2.1vw, 30px);
+  height: clamp(20px, 2vw, 28px);
   width: auto;
-  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.7));
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.65));
 }
 .sd-nav-marque:focus-visible {
-  outline: 2px solid var(--sd-cyan, #22d3ee);
+  outline: 2px solid var(--sd-cyan);
   outline-offset: 4px;
 }
 
@@ -671,14 +679,77 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 2px clamp(2px, 0.6vw, 10px);
-  margin: 0 auto;          /* pousse le bloc compte à droite */
+  gap: 2px clamp(1px, 0.45vw, 6px);
+  margin: 0 auto;
   padding: 0;
   list-style: none;
   min-width: 0;
 }
 
-/* --- Bloc compte, à droite : cloche + avatar + « Bonjour » -------------- */
+/* --- Un onglet --------------------------------------------------------- */
+.sd-nav-lien {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 0.42vw, 7px);
+  min-height: 36px;
+  padding: 7px clamp(8px, 1vw, 15px);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  /* TEXTE BLANC PUR dans TOUS les états. Jamais de noir, jamais de gris. */
+  color: #ffffff;
+  font: inherit;
+  font-size: clamp(11px, 0.92vw, 14.5px);
+  font-weight: 600;
+  letter-spacing: 0.012em;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    color 180ms ease,
+    background 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.sd-nav-lien-icone {
+  width: 1.15em;
+  height: 1.15em;
+  flex: 0 0 auto;
+  opacity: 0.88;
+  transition: opacity 180ms ease, color 180ms ease;
+}
+
+.sd-nav-lien:hover {
+  color: #ffffff;
+  background: rgba(11, 37, 69, 0.62);
+  border-color: rgba(0, 217, 255, 0.28);
+}
+.sd-nav-lien:hover .sd-nav-lien-icone { opacity: 1; }
+
+.sd-nav-lien:focus-visible {
+  outline: 2px solid var(--sd-cyan);
+  outline-offset: 2px;
+}
+
+/* --- Onglet actif : pastille bleu stade + éclairage VERT NÉON ---------- */
+.sd-nav-lien[aria-current='page'] {
+  color: #ffffff;
+  background:
+    linear-gradient(180deg, rgba(163, 255, 18, 0.16) 0%, rgba(11, 37, 69, 0.9) 100%);
+  border-color: rgba(163, 255, 18, 0.65);
+  box-shadow:
+    0 0 0 1px rgba(163, 255, 18, 0.18),
+    0 0 16px rgba(163, 255, 18, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.sd-nav-lien[aria-current='page'] .sd-nav-lien-icone {
+  opacity: 1;
+  color: var(--sd-vert);
+}
+
+/* --- Bloc compte, à droite --------------------------------------------- */
 .sd-nav-compte {
   display: flex;
   align-items: center;
@@ -691,29 +762,32 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.15rem;
-  height: 2.15rem;
-  border: 0;
+  width: 2.1rem;
+  height: 2.1rem;
+  border: 1px solid transparent;
   border-radius: 999px;
   background: transparent;
-  color: rgba(232, 244, 255, 0.9);
+  color: #ffffff;
   cursor: pointer;
-  transition: background 160ms ease, color 160ms ease;
+  transition: background 160ms ease, border-color 160ms ease;
 }
-.sd-nav-cloche svg { width: 1.2rem; height: 1.2rem; }
-.sd-nav-cloche:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.sd-nav-cloche-icone { width: 1.15rem; height: 1.15rem; }
+.sd-nav-cloche:hover {
+  background: rgba(11, 37, 69, 0.7);
+  border-color: rgba(0, 217, 255, 0.3);
+}
 .sd-nav-cloche:focus-visible { outline: 2px solid var(--sd-cyan); outline-offset: 2px; }
 
 .sd-nav-pastille {
   position: absolute;
-  top: 1px;
-  right: 1px;
+  top: 0;
+  right: 0;
   min-width: 15px;
   height: 15px;
   padding: 0 4px;
   border-radius: 999px;
   background: #ef4444;
-  color: #fff;
+  color: #ffffff;
   font-size: 9px;
   font-weight: 700;
   line-height: 15px;
@@ -722,144 +796,96 @@
 
 .sd-nav-filet {
   width: 1px;
-  height: 1.5rem;
-  background: rgba(255, 255, 255, 0.22);
+  height: 1.4rem;
+  background: rgba(0, 217, 255, 0.35);
 }
 
 .sd-nav-profil {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 3px 10px 3px 3px;
+  padding: 3px 12px 3px 3px;
   border-radius: 999px;
-  border: 1px solid rgba(120, 200, 255, 0.35);
-  background: linear-gradient(180deg, rgba(47, 134, 216, 0.55) 0%, rgba(31, 111, 190, 0.55) 100%);
+  border: 1px solid rgba(0, 217, 255, 0.42);
+  background: rgba(11, 37, 69, 0.72);
   text-decoration: none;
-  color: #eaf6ff;
+  color: #ffffff;
   transition: border-color 180ms ease, background 180ms ease;
 }
 .sd-nav-profil:hover {
-  border-color: rgba(0, 217, 255, 0.7);
-  background: linear-gradient(180deg, rgba(47, 134, 216, 0.75) 0%, rgba(31, 111, 190, 0.75) 100%);
+  border-color: rgba(163, 255, 18, 0.6);
+  background: rgba(11, 37, 69, 0.95);
 }
 .sd-nav-profil:focus-visible { outline: 2px solid var(--sd-cyan); outline-offset: 2px; }
 
+/* Cercle discret autour de la silhouette — comme sur la maquette. */
 .sd-nav-avatar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.9rem;
-  height: 1.9rem;
+  width: 1.85rem;
+  height: 1.85rem;
   border-radius: 999px;
-  background: rgba(6, 19, 38, 0.55);
-  border: 1px solid rgba(200, 235, 255, 0.35);
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  color: #eaf6ff;
+  background: rgba(6, 19, 38, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  color: #ffffff;
 }
-.sd-nav-avatar svg { width: 1.05rem; height: 1.05rem; }
+.sd-nav-avatar-icone { width: 1.05rem; height: 1.05rem; }
 
 .sd-nav-salut {
-  font-size: clamp(11px, 0.9vw, 14px);
+  font-size: clamp(11px, 0.88vw, 14px);
+  color: #ffffff;
   white-space: nowrap;
 }
-.sd-nav-salut strong { color: #fff; font-weight: 700; }
+.sd-nav-salut strong { color: #ffffff; font-weight: 700; }
 
-.sd-nav-engrenage {
-  display: inline-flex;
-  margin-right: 0.35rem;
-}
-.sd-nav-engrenage svg { width: 1em; height: 1em; }
-
-.sd-nav-lien {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  min-height: 38px;
-  padding: 8px clamp(8px, 1.1vw, 18px);
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: rgba(226, 240, 252, 0.82);
-  font: inherit;
-  font-size: clamp(11px, 0.95vw, 15px);
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  white-space: nowrap;
-  text-decoration: none;
-  cursor: pointer;
-  transition: background 180ms ease, color 180ms ease;
-}
-
-.sd-nav-lien-icone {
-  width: 1.15em;
-  height: 1.15em;
-  object-fit: contain;
-  flex: 0 0 auto;
-  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6));
-}
-
-.sd-nav-lien:hover {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.sd-nav-lien:focus-visible {
-  outline: 3px solid var(--sd-cyan);
-  outline-offset: 2px;
-}
-
-/* LA PASTILLE BLEUE de la maquette : elle désigne l'onglet courant.
-   C'est du bleu électrique JASpay, pas un gris de sélection. */
-.sd-nav-lien[aria-current='page'] {
-  color: #ffffff;
-  background: linear-gradient(180deg, #2f86d8 0%, #1f6fbe 100%);
-  box-shadow:
-    0 4px 14px rgba(31, 111, 190, 0.45),
-    inset 0 1px 0 rgba(255, 255, 255, 0.28);
-}
-
-/* Quand la scène fonctionne, la barre reste lisible mais discrète : les plots
-   sont la navigation principale. Elle ne descend jamais sous 0,72 d'opacité,
-   sinon l'onglet courant ne se lit plus. */
-.sd-nav--discret {
-  opacity: 0.78;
-}
-.sd-nav--discret:focus-within,
-.sd-nav--discret:hover {
-  opacity: 1;
-}
-
-/* Le bouton Administration, quand il s'ajoute, se distingue sans crier. */
+/* --- Le bouton Administration garde le même langage, accent cyan ------- */
 .sd-nav-lien--admin {
-  color: #d9f99d;
-  box-shadow: inset 0 0 0 1px rgba(163, 230, 53, 0.42);
+  border-color: rgba(0, 217, 255, 0.35);
 }
 .sd-nav-lien--admin[aria-current='page'] {
-  color: #12240a;
-  background: linear-gradient(180deg, #c8f77a 0%, #a3e635 100%);
+  color: #ffffff;
+  border-color: rgba(0, 217, 255, 0.8);
+  box-shadow: 0 0 16px rgba(0, 217, 255, 0.35);
+  background: rgba(11, 37, 69, 0.92);
 }
 
-/* Écrans étroits : le logo reste, les libellés passent sur deux lignes de
-   pastilles plutôt que d'être coupés. */
-@media (max-width: 767px) {
+/* Discret quand la scène fonctionne — mais jamais illisible. */
+.sd-nav--discret { opacity: 0.92; }
+.sd-nav--discret:focus-within,
+.sd-nav--discret:hover { opacity: 1; }
+
+/* --- Écrans étroits ----------------------------------------------------- */
+@media (max-width: 1100px) {
+  /* Le libellé n'est pas SUPPRIMÉ, il est visuellement masqué : avec
+     `display: none`, le bouton n'avait plus aucun nom accessible et un lecteur
+     d'écran annonçait « bouton » cinq fois de suite. */
+  .sd-nav-lien-texte {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .sd-nav-lien { padding: 8px 11px; }
+  .sd-nav-lien-icone { width: 1.3em; height: 1.3em; }
+  .sd-nav-salut { display: none; }
+}
+@media (max-width: 560px) {
   .sd-nav {
     flex-wrap: wrap;
     justify-content: center;
-    gap: 6px;
-    padding: 8px 10px 10px;
-  }
-  .sd-nav ul {
-    justify-content: center;
     row-gap: 6px;
+    padding: 7px 8px 9px;
   }
-  .sd-nav-lien {
-    min-height: 40px;
-    padding: 7px 11px;
-    font-size: 0.78rem;
-  }
+  .sd-nav-onglets { margin: 0; }
+  .sd-nav-lien { min-height: 40px; }
+  .sd-nav-marque { order: 1; }
+  .sd-nav-compte { order: 2; margin-left: auto; }
+  .sd-nav-onglets { order: 3; flex-basis: 100%; }
 }
 
 /* --- 7. Panneau de démonstration du contenu ---------------------------- */
@@ -1049,10 +1075,6 @@
     /* Le plot reste une cible confortable même quand la scène est étroite :
        la zone est celle du socle, donc jamais moins large que lui. */
     min-height: 44px;
-  }
-
-  .sd-dest-label {
-    font-size: clamp(10px, 2.4cqi, 15px);
   }
 
   .sd-titre {
@@ -1380,9 +1402,6 @@
   font-size: clamp(11px, calc(var(--sd-nom, 2.2cqi) * 1.34), 17px);
   letter-spacing: 0.02em;
 }
-.sd-scene[data-portrait] .sd-dest-label::after {
-  transform: none;
-}
 
 /* Cible tactile confortable sur mobile et tablette.
    Le ballon y est plus large — 17 % de la scène — mais SANS plafond en pixels :
@@ -1397,12 +1416,6 @@
     width: 13%;
     max-width: none;
   }
-}
-
-/* Les libellés en portrait suivent aussi la largeur de la scène ; le plancher
-   en px reste, mais il ne joue plus que sous 300 px de large. */
-.sd-scene[data-portrait] .sd-dest-label {
-  font-size: clamp(12px, 4.6cqi, 20px);
 }
 
 .sd-nav-lien--admin:hover {
