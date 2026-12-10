@@ -30,22 +30,31 @@ function StadiumTransition({
       data-en-mouvement={progression > 0 && progression < 1 ? 'true' : undefined}
       style={{ '--sd-progression': progression }}
     >
-      {destinations.map((d) => (
-        <StadiumDestination
-          key={d.id}
-          destination={d}
-          actif={destinationActive === d.id}
-          selectionne={destinationChoisie === d.id}
-          desactive={desactive}
-          onChoisir={onChoisir}
-        />
-      ))}
+      {/* LES PLOTS SONT UN CALQUE À PART DE LA BALLE.
+          Le ballon est le seul élément que l'animation déplace. En le laissant
+          dans le même conteneur que les plots, son mouvement et celui de la
+          caméra pouvaient entraîner visuellement les titres : les deux couches
+          sont donc séparées, et les plots ne sont jamais transformés. */}
+      <div className="sd-plots">
+        {destinations.map((d) => (
+          <StadiumDestination
+            key={d.id}
+            destination={d}
+            actif={destinationActive === d.id}
+            selectionne={destinationChoisie === d.id}
+            desactive={desactive}
+            onChoisir={onChoisir}
+          />
+        ))}
+      </div>
 
-      <StadiumBall
-        position={positionBallon}
-        progression={progression}
-        reduireMouvement={reduireMouvement}
-      />
+      <div className="sd-ball-calque">
+        <StadiumBall
+          position={positionBallon}
+          progression={progression}
+          reduireMouvement={reduireMouvement}
+        />
+      </div>
     </div>
   );
 }

@@ -40,6 +40,7 @@ import StadiumNavigation from './StadiumNavigation';
 import { useAuth } from '../../context/AuthContext';
 import StadiumHud from './StadiumHud';
 import StadiumBandeaux from './StadiumBandeaux';
+import StadiumTitre from './StadiumTitre';
 import StadiumZoom from './StadiumZoom';
 import { destinationsAffichees, usePortrait, useStadiumCamera } from './useStadiumCamera';
 import { DESTINATIONS, TIMING, trouverDestination } from './stadium';
@@ -178,11 +179,6 @@ export default function StadiumAccueil() {
       />
 
       <StadiumScene camera={etat.camera} simplifie={simplifie}>
-        {/* Le décor porte le titre visible « Bienvenue sur JASpay ». Un texte
-            dans une image n'étant pas lu par un lecteur d'écran, un vrai <h1>
-            le double pour l'accessibilité. */}
-        <h1 className="sd-titre-lecteur">Bienvenue sur JASpay</h1>
-
         {/* Plus de badge « prototype » ni de cases de réglage : nous sommes
             dans l'application réelle. Les préférences restent respectées via
             le système (prefers-reduced-motion) et la détection de puissance. */}
@@ -202,6 +198,12 @@ export default function StadiumAccueil() {
             appel réseau — le prénom viendra du contexte d'authentification le
             jour où le propriétaire le souhaitera. */}
         <StadiumHud />
+
+        {/* « Bienvenue sur JASpay » : le bloc était peint dans l'ancien décor et
+            a disparu lors de la recomposition de l'image. Il est reconstruit
+            ici, sous le header, dans la couche fixe : net à toute résolution et
+            strictement immobile. */}
+        <StadiumTitre />
 
         {/* Les deux cartes du bas de terrain, sorties du décor pour être
             nettes à toutes les tailles et rendre le bouton d'aide cliquable. */}

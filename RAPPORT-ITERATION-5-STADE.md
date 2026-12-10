@@ -225,3 +225,58 @@ sans traversée, cohérence 4/4, phase 3 9/9, itération 5 16/16.
 Sous 1100 px, les libellés de la barre passaient en `display: none` : les cinq
 boutons n'avaient plus **aucun nom accessible**. Ils sont désormais masqués
 visuellement mais conservés dans l'arbre d'accessibilité.
+
+---
+
+# Itération 8 — Titres vraiment ancrés, bloc de bienvenue rétabli
+
+## 1. Les titres ne pouvaient pas être « à côté » : voici la vraie cause
+
+Deux défauts se cumulaient, et aucun des deux n'était un problème de position :
+
+1. **Le ballon passait AU-DESSUS des titres.** Le ballon et les plots vivaient
+   dans le même conteneur, et le ballon avait un `z-index` supérieur aux
+   libellés. Quand il roulait devant un socle, il recouvrait son nom — d'où
+   l'impression très juste que « le mouvement de la balle impacte les noms ».
+   → **Correction** : deux calques séparés. `.sd-plots` (z-index 2) contient les
+   plots et leurs titres ; `.sd-ball-calque` (z-index 1) contient le ballon.
+   Le ballon passe désormais **sous** les noms, jamais dessus.
+
+2. **Une règle héritée masquait le titre de bienvenue.** `.sd-titre {
+   display: none }` datait de l'époque où « Bienvenue sur JASpay » était PEINT
+   dans l'image. Elle écrasait le nouveau bloc HTML : présent dans le DOM,
+   invisible à l'écran (mesuré : `display: none`, boîte 0×0).
+   → **Correction** : règle supprimée.
+
+## 2. Le bloc « Bienvenue sur JASpay » est rétabli, sous le header
+
+Il avait effectivement disparu : il était peint dans l'ancien décor et je l'ai
+effacé à l'itération 5 en nettoyant les panneaux — sans le signaler, ce qui
+était une erreur de ma part.
+
+Il est reconstruit **en HTML** (`StadiumTitre.jsx`) plutôt que repeint dans
+l'image :
+
+- net à n'importe quelle résolution, y compris Retina ;
+- lu par les lecteurs d'écran (c'est désormais un vrai `<h1>` **visible**, plus
+  un texte masqué) ;
+- logotype officiel + halo vert dans le fichier, **aucun filtre CSS** ;
+- filet vert néon sous l'accroche ;
+- ancré **sous le header** (`y = 96 px` pour un header de 60 px) ;
+- posé dans la couche fixe : il ne bouge jamais.
+
+## 3. Tests (`verif-iteration8.mjs`, nouveau) — 10/10
+
+| Contrôle | Résultat |
+|---|---|
+| Bloc de bienvenue présent et visible | PASS — 780 × 133 px |
+| Bloc placé **sous** le header | PASS — titre y=96 / bas header=60 |
+| Titre = vrai `<h1>` visible | PASS |
+| Calque des plots **au-dessus** du calque du ballon | PASS — 2 > 1 |
+| Aucun titre ne bouge pendant le trajet | PASS |
+| Aucun élément ne recouvre un nom | PASS |
+| 390 / 820 / 1920 : titre visible, pas de débordement | PASS |
+
+Plus `verif-iteration7` **15/15**, `verif-iteration5` **16/16**, ESLint 0,
+`npm test` 52/52, 9 pages × 3 formats **TOUT EST VERT**, 40 trajectoires sans
+traversée, cohérence 4/4, phase 3 9/9, mobile/tablette 0 chevauchement.
