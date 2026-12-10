@@ -640,8 +640,9 @@
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: clamp(10px, 2vw, 30px);
-  padding: clamp(6px, 0.9vw, 12px) clamp(10px, 2.2vw, 28px);
+  justify-content: space-between;
+  gap: clamp(8px, 1.4vw, 22px);
+  padding: clamp(5px, 0.8vw, 10px) clamp(10px, 1.6vw, 22px);
   /* Fond à peine teinté : les onglets se lisent sur l'image comme sur le noir
      du bandeau, sans jamais devenir un « panneau » opaque. */
   background: linear-gradient(180deg, rgba(3, 9, 20, 0.92) 0%, rgba(4, 12, 24, 0.72) 70%, rgba(4, 12, 24, 0) 100%);
@@ -665,21 +666,117 @@
   outline-offset: 4px;
 }
 
-.sd-nav ul {
+.sd-nav-onglets {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 2px clamp(2px, 0.6vw, 10px);
-  margin: 0;
+  margin: 0 auto;          /* pousse le bloc compte à droite */
   padding: 0;
   list-style: none;
   min-width: 0;
 }
 
+/* --- Bloc compte, à droite : cloche + avatar + « Bonjour » -------------- */
+.sd-nav-compte {
+  display: flex;
+  align-items: center;
+  gap: clamp(6px, 0.8vw, 12px);
+  flex: 0 0 auto;
+}
+
+.sd-nav-cloche {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(232, 244, 255, 0.9);
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease;
+}
+.sd-nav-cloche svg { width: 1.2rem; height: 1.2rem; }
+.sd-nav-cloche:hover { background: rgba(255, 255, 255, 0.1); color: #fff; }
+.sd-nav-cloche:focus-visible { outline: 2px solid var(--sd-cyan); outline-offset: 2px; }
+
+.sd-nav-pastille {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+}
+
+.sd-nav-filet {
+  width: 1px;
+  height: 1.5rem;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.sd-nav-profil {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 3px 10px 3px 3px;
+  border-radius: 999px;
+  border: 1px solid rgba(120, 200, 255, 0.35);
+  background: linear-gradient(180deg, rgba(47, 134, 216, 0.55) 0%, rgba(31, 111, 190, 0.55) 100%);
+  text-decoration: none;
+  color: #eaf6ff;
+  transition: border-color 180ms ease, background 180ms ease;
+}
+.sd-nav-profil:hover {
+  border-color: rgba(0, 217, 255, 0.7);
+  background: linear-gradient(180deg, rgba(47, 134, 216, 0.75) 0%, rgba(31, 111, 190, 0.75) 100%);
+}
+.sd-nav-profil:focus-visible { outline: 2px solid var(--sd-cyan); outline-offset: 2px; }
+
+.sd-nav-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 999px;
+  background: rgba(6, 19, 38, 0.55);
+  border: 1px solid rgba(200, 235, 255, 0.35);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #eaf6ff;
+}
+.sd-nav-avatar svg { width: 1.05rem; height: 1.05rem; }
+
+.sd-nav-salut {
+  font-size: clamp(11px, 0.9vw, 14px);
+  white-space: nowrap;
+}
+.sd-nav-salut strong { color: #fff; font-weight: 700; }
+
+.sd-nav-engrenage {
+  display: inline-flex;
+  margin-right: 0.35rem;
+}
+.sd-nav-engrenage svg { width: 1em; height: 1em; }
+
 .sd-nav-lien {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 0.4rem;
   min-height: 38px;
   padding: 8px clamp(8px, 1.1vw, 18px);
   border: 0;
@@ -694,6 +791,14 @@
   text-decoration: none;
   cursor: pointer;
   transition: background 180ms ease, color 180ms ease;
+}
+
+.sd-nav-lien-icone {
+  width: 1.15em;
+  height: 1.15em;
+  object-fit: contain;
+  flex: 0 0 auto;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6));
 }
 
 .sd-nav-lien:hover {

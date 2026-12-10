@@ -173,6 +173,8 @@ export default function StadiumAccueil() {
         onChoisir={choisir}
         visible={animationReduite}
         avecAdministration={estAdmin}
+        prenom={user?.user_metadata?.full_name?.split(' ')[0]}
+        nomComplet={user?.user_metadata?.full_name}
       />
 
       <StadiumScene camera={etat.camera} simplifie={simplifie}>
@@ -199,7 +201,7 @@ export default function StadiumAccueil() {
         {/* Repères du stade : logo, compte, arguments. Purement visuels, aucun
             appel réseau — le prénom viendra du contexte d'authentification le
             jour où le propriétaire le souhaitera. */}
-        <StadiumHud prenom={user?.user_metadata?.full_name?.split(' ')[0]} />
+        <StadiumHud />
 
         {/* Les deux cartes du bas de terrain, sorties du décor pour être
             nettes à toutes les tailles et rendre le bouton d'aide cliquable. */}

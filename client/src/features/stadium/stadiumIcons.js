@@ -27,6 +27,7 @@ import don from '../../assets/icons/handshake.webp';
 import securite from '../../assets/icons/shield.webp';
 import support from '../../assets/icons/headset.webp';
 import pieces from '../../assets/icons/coin.webp';
+import engrenage from '../../assets/icons/gear.webp';
 
 /** Pictogramme de chaque destination du stade. */
 export const ICONES_SCENE = {
@@ -43,6 +44,7 @@ export const ICONES_APP = {
   securite,
   support,
   pieces,
+  engrenage,
 };
 
 /** Retrouve l'icône d'une destination, avec repli sur l'accueil. */
@@ -50,4 +52,4 @@ export function iconeScene(id) {
   return ICONES_SCENE[id] || accueil;
 }
 
-export { securite, support, pieces, don };
+export { securite, support, pieces, don, engrenage };

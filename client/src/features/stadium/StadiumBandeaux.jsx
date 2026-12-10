@@ -26,7 +26,7 @@ import { memo } from 'react';
 import { securite, support } from './stadiumIcons';
 
 /** Numéro de support affiché par la maquette (lien wa.me, pas un appel API). */
-const SUPPORT_WHATSAPP = 'https://wa.me/22600000000';
+const SUPPORT_WHATSAPP = 'https://wa.me/22897289785';
 
 function StadiumBandeaux() {
   return (

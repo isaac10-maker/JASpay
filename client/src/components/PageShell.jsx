@@ -8,6 +8,9 @@ import { useAuth } from '../context/AuthContext';
 import jaspayWordmark from '../assets/images/logos/jaspay-wordmark.png';
 import jaspayMark from '../assets/images/logos/jaspay-mark.png';
 import MenuMarquee from './MenuMarquee';
+// Les mêmes icônes 3D que le stade : un onglet garde son pictogramme partout
+// dans l'application. Aucune requête réseau, ce sont des fichiers du bundle.
+import { ICONES_APP } from '../features/stadium/stadiumIcons';
 import fondPages from '../assets/images/stadium/stadium-fond-pages.webp';
 import fondPagesPortrait from '../assets/images/stadium/stadium-fond-pages-portrait.webp';
 
@@ -37,11 +40,11 @@ export default function PageShell({ children, maxWidth = 'max-w-7xl' }) {
   const isAdminOrAgent = isSuperAdmin || isAdmin || isAgent || isModerator;
 
   const links = [
-    { to: '/', label: 'Accueil', end: true },
-    { to: '/depot', label: 'Dépôt' },
-    { to: '/retrait', label: 'Retrait' },
-    { to: '/transactions', label: 'Mes transactions' },
-    { to: '/saved-numbers', label: 'Mes numéros' },
+    { to: '/', label: 'Accueil', end: true, icone: null },
+    { to: '/depot', label: 'Dépôt', icone: ICONES_APP.pieces },
+    { to: '/retrait', label: 'Retrait', icone: null },
+    { to: '/transactions', label: 'Mes transactions', icone: ICONES_APP.engrenage },
+    { to: '/saved-numbers', label: 'Mes numéros', icone: null },
   ];
 
   return (
@@ -123,13 +126,16 @@ export default function PageShell({ children, maxWidth = 'max-w-7xl' }) {
                     to={link.to}
                     end={link.end}
                     className={({ isActive }) =>
-                      `text-sm font-medium px-3.5 py-2.5 rounded-lg transition-all duration-200 ${
+                      `inline-flex items-center gap-2 text-sm font-medium px-3.5 py-2.5 rounded-lg transition-all duration-200 ${
                         isActive
                           ? 'border border-stadium-cyan/40 bg-stadium-cyan/10 text-stadium-cyan shadow-[0_0_15px_rgba(34,211,238,0.25)]'
                           : 'border border-transparent text-stadium-cendre hover:bg-white/5 hover:text-stadium-brume'
                       }`
                     }
                   >
+                    {link.icone && (
+                      <img src={link.icone} alt="" aria-hidden="true" className="h-4 w-4 object-contain" />
+                    )}
                     {link.label}
                   </NavLink>
                 ))}

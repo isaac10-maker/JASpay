@@ -102,3 +102,57 @@ Détail des contrôles de l'itération :
   trajet ne traverse un plot : vérifié sur les 40 trajets.
 - `stadium-logo.webp` pèse 48 Ko pour un bandeau de 30 px de haut : il peut être
   ré-encodé en 600 px de large (≈ 12 Ko) lors du prochain passage.
+
+---
+
+# Itération 6 — Résolution, barre complète, branchement des icônes
+
+## A. Audit des images (fait AVANT toute modification)
+
+| Fichier | Avant | Après | Décision |
+|---|---|---|---|
+| `stadium-decor.webp` | 1376×768 · 233 Ko | **2752×1536 · 608 Ko** | 2× pour le Retina ; le 1376 reste servi en `1x` |
+| `stadium-decor-hd.webp` | — | **2752×1536 · 608 Ko** | variante `2x` du `srcset` |
+| `stadium-ball.webp` | 202×202 · 13 Ko | **404×404 · 31 Ko** | affiché 115 px → il fallait 230 px mini |
+| `stadium-logo.webp` | 1290×200 · 47 Ko | inchangé | correct (déjà surdimensionné pour 30 px) |
+| `stadium-decor-portrait.webp` | 550×764 · 109 Ko | inchangé | utilisé seulement en tablette portrait |
+| icônes 3D | — | 10 × 320×320 · 5-9 Ko | + `gear.webp` (engrenage) |
+
+**Source réelle du décor** : `uploads/JASpay au cœur du stade numérique-4.png`
+(1672×941, vrai PNG 3,3 Mo). Le décor livré en est une recomposition 16:9 à
+partir de cette image — pas une capture d'écran de l'application.
+
+**Ce que le 2× est, et ce qu'il n'est pas** : c'est le MÊME décor rééchantillonné
+en Lanczos + accentuation douce (unsharp 1,22) + saturation +2 %. Il ne recrée
+pas de détail photographique absent : aucun outil ne peut inventer le public ou
+les brins d'herbe. Ce qu'il apporte réellement, c'est la **suppression de
+l'agrandissement au-delà de la définition** sur les écrans Retina, qui était la
+vraie cause de l'aspect « capture agrandie ». Pour aller plus loin il faudrait
+une nouvelle image source en ≥ 2560 px — décision à prendre.
+
+## B. Corrections demandées
+
+- **Ordre des onglets conservé** (Accueil · Dépôt · Transactions · Retrait · Mon compte) ; style de la maquette repris.
+- **Barre complète et centrée** : logo | onglets | cloche · filet · avatar · « Bonjour ».
+- **Icône de profil + Bonjour** ajoutés à droite, avec initiales de l'utilisateur.
+- **Noms des plots en blanc pur** (`#ffffff`) — plus aucun teinté bleut/grisé.
+- **Slogan sous le ballon** : police réduite de 43 px à **37 px**, et **trait vert néon** ajouté dessous.
+- **WhatsApp** : `https://wa.me/22897289785` (remplace le placeholder).
+- **Icônes 3D déployées** : barre du stade (+ engrenage sur Administration) et `PageShell` de toutes les pages réelles.
+
+## C. Technique
+
+- `srcSet` + `sizes="100vw"` sur le décor : `1376w` et `2752w`, le navigateur choisit — un seul fichier est téléchargé.
+- Aucun filtre CSS ajouté sur le décor ; le flou du fond cinéma est inchangé.
+- Le décor, les plots, les noms, le ballon, les bandeaux et les effets restent des calques séparés.
+
+## D. Tests (rejoués après chaque étape)
+
+ESLint **0** · `npm test` **52/52** · build **3,6 s** · `verif-iteration5` **16/16** ·
+9 pages × 3 formats **TOUT EST VERT** · mobile/tablette **0 chevauchement** ·
+40 trajectoires **sans traversée** · cohérence **4/4** · phase 3 **9/9**.
+
+## E. À trancher
+
+1. Faut-il commander/refaire un décor source en **2560 px ou plus** ? C'est la seule façon d'obtenir un vrai gain de détail (le 2× actuel n'en invente pas).
+2. L'image `1x` reste à 608 Ko (même fichier que le 2×). Si la consommation mobile devient un sujet, on peut réencoder un `1x` à 1376 px et ~230 Ko.

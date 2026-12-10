@@ -22,6 +22,9 @@
 
 import { memo, useEffect, useRef, useState } from 'react';
 import decorPaysage from '../../assets/images/stadium/stadium-decor.webp';
+// Variante 2× pour les écrans à haute densité. C'est le MÊME décor, encodé
+// plus fin : le navigateur télécharge l'un OU l'autre, jamais les deux.
+import decorPaysage2x from '../../assets/images/stadium/stadium-decor-hd.webp';
 import decorPortrait from '../../assets/images/stadium/stadium-decor-portrait.webp';
 import { decalageParallaxe, usePortrait } from './useStadiumCamera';
 import { DECOR } from './stadium';
@@ -167,9 +170,14 @@ function StadiumScene({ camera, simplifie = false, children }) {
             recadrage dédié (550×764), pas le paysage réduit. Le choix suit
             exactement le point de rupture du CSS (767 px). */}
         <source media="(max-width: 1023px) and (orientation: portrait)" srcSet={decorPortrait} />
+        {/* `srcSet` + `sizes` : un portable 1440 px reçoit le fichier 1376 px,
+            un écran Retina reçoit le 2752 px. Le décor n'est donc jamais
+            agrandi artificiellement au-delà de sa définition. */}
         <img
           className="sd-decor"
           src={decorPaysage}
+          srcSet={`${decorPaysage} 1376w, ${decorPaysage2x} 2752w`}
+          sizes="100vw"
           alt=""
           aria-hidden="true"
           style={styleDecor}
