@@ -19,6 +19,7 @@
 
 import { memo, useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
+import '../../styles/annonces.css';
 
 /** 1 = lundi … 7 = dimanche (convention ISO, comme Postgres). */
 const jourIso = () => {

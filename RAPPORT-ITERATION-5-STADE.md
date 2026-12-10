@@ -514,3 +514,152 @@ l'absence de bande et `object-fit: cover`), `iteration8` **10/10**,
 `iteration7` **15/15**, `iteration5` **16/16**, cohérence **4/4**, phase 3
 **9/9**, **40 trajectoires** sans traversée, 9 pages × 3 formats **TOUT EST
 VERT**, ESLint **0**, `npm test` **52/52**, build OK.
+
+---
+
+# Itération 12 — Refonte responsive de l'expérience mobile et tablette
+
+Demande : sur téléphone et tablette, les formulaires et les cartes bookmakers
+étaient disproportionnés, la navigation du stade se chevauchait et les
+changements de page zoomaient de travers. L'ordinateur, lui, est validé : il ne
+devait pas bouger d'un pixel.
+
+## 1. Ce qui décide de la composition : 1024 px
+
+Un seul seuil, dans un seul fichier (`hooks/useMobile.js`) : sous **1024 px**,
+`PageShell` et `StadiumAccueil` rendent la coquille tactile et s'arrêtent là.
+Au-dessus, le code du stade n'est même pas exécuté autrement — la scène, les
+cinq plots, la balle et la caméra restent identiques.
+
+Mesuré à 1024, 1280 et 1440 px : `.sd-scene` présent, **5 plots**, **aucune
+coquille mobile**, aucune barre du bas.
+
+## 2. La coquille tactile (`components/MobileShell.jsx`)
+
+| Élément | Téléphone | Tablette |
+|---|---|---|
+| Header collant | 56 px, logo 26 px à gauche, cloche + profil à droite | 60 px |
+| Bandeau d'annonces | 22 px, collé sous le header | idem |
+| Barre du bas, fixe | 59 px + `env(safe-area-inset-bottom)` | 65 px |
+| Contenu | défile entre les deux | colonne centrée, 560 px |
+
+- **Profil = silhouette** (tête et épaules), jamais d'initiales.
+- **La cloche ouvre le vrai centre de notifications** de l'itération 9 :
+  autorisation, interrupteurs, journal des opérations. Le composant a été
+  réutilisé tel quel, pas réécrit.
+- L'onglet actif est vert lime (`#A3FF12`) avec un halo ; l'ordre reste
+  `Accueil · Dépôt · Transactions · Retrait · Mon compte`.
+- Un changement d'onglet remonte en haut avec `behavior: 'instant'` : pas de
+  défilement animé parasite, pas de saut de hauteur (header et barre font la
+  même hauteur sur les cinq onglets — vérifié).
+
+## 3. L'accueil mobile (`features/mobile/AccueilMobile.jsx`)
+
+Bannière de stade compacte (196 px sur téléphone, 240 px sur tablette) portant
+le vrai lockup, puis **cinq cartes** — deux en haut, trois en pleine largeur —
+icône 40 px dans un médaillon, titre blanc pur, sous-titre lisible, filet vert
+en pied. Grille à 2 colonnes, 3 colonnes sur tablette, 1 colonne sous 360 px.
+Sur tablette, la grille occupe 820 px sur 820 disponibles.
+
+Aucune balle, aucune caméra, aucun zoom : la composition est indépendante,
+comme demandé.
+
+## 4. Les formulaires (`styles/mobile-pages.css`)
+
+| Ce qui n'allait pas | Ce qui est fait | Mesuré |
+|---|---|---|
+| Champs qui déclenchaient le zoom iOS | 16 px de police, 48 px de haut | 16 px / 48 px |
+| Boutons qui prenaient un tiers de l'écran | 52 px, rayon 12 | 52 px |
+| Cartes bookmakers hautes comme des vignettes | ligne de 56 px, logo 22 px de haut, ratio conservé | 56 px |
+| Frise des 7 étapes qui débordait | points de 22 px + trait élastique | tient à 320 px |
+| Contenu étiré sur toute la tablette | colonne plafonnée à 560 px, centrée | 560 px |
+| Dernier bouton caché sous la barre | réserve de 96 px en bas | marge ≥ 41 px |
+
+**Aucun `transform: scale()` n'a été utilisé** : seules des dimensions réelles
+ont été redéfinies. Aucune règle d'ordinateur n'est réutilisée sous 1024 px.
+
+## 5. Trois anomalies trouvées en cours de route, et corrigées
+
+1. 🔴 **Le bandeau d'annonces s'affichait en étoiles géantes** sur Dépôt,
+   Retrait, Transactions et Mon compte : ses styles vivaient dans `stadium.css`,
+   que ces pages ne chargent pas. Ils sont désormais dans
+   `styles/annonces.css`, importé par le composant lui-même.
+2. 🔴 **La cloche mobile n'était qu'un lien** : tout le panneau de notifications
+   de l'itération 9 devenait inaccessible sur téléphone. Elle ouvre maintenant
+   le composant réel.
+3. 🔴 **Deux abonnements Realtime au même nom de canal** faisaient tomber tout
+   l'arbre React (« cannot add postgres_changes callbacks after subscribe »).
+   Le nom du canal porte maintenant un suffixe d'instance. Même table, mêmes
+   politiques RLS, aucune donnée supplémentaire exposée.
+
+## 6. Ajustements de sobriété
+
+- Les **étoiles du fond ne défilent plus** sous 1024 px : trois calques animés
+  en boucle pour un effet à peine visible, c'est de la batterie pour rien. Elles
+  restent visibles et immobiles. Au-dessus de 1024 px, rien ne change.
+- `prefers-reduced-motion` est respecté : vérifié, **0 animation** et **0
+  transition de plus de 400 ms** quand l'option système est active.
+
+## 7. Tests
+
+Nouvelle suite `uitest/verif-responsive.mjs` — **213/213**, sur **320, 360, 375,
+390, 430, 480, 768, 1024, 1280 et 1440 px** × 5 routes :
+
+| Contrôle | Résultat |
+|---|---|
+| Aucun débordement horizontal (10 largeurs × 5 routes) | 50/50 |
+| Header collé en haut, hauteur > 40 px | 40/40 |
+| Barre fixée en bas, à 0 px du bord | 40/40 |
+| Cinq cartes sur l'accueil mobile, pas de scène | 8/8 |
+| Desktop 1024/1280/1440 : 5 plots, aucune coquille | 15/15 |
+| Navigation réelle entre les onglets + onglet actif + retour arrière | 40/40 |
+| Champs à 16 px, ≥ 48 px ; boutons 48–64 px | PASS |
+| Logos bookmakers à hauteur constante (ratio conservé) | PASS |
+| Une ligne bookmaker ≤ 64 px | PASS |
+| Aucune animation infinie parasite | PASS |
+| Aucune erreur console | PASS |
+
+Suite complémentaire `uitest/verif-responsive-2.mjs` — **10/10** : mouvement
+réduit, hauteur de coquille constante sur les 5 onglets, remontée propre au
+changement d'onglet, performances (document prêt en **312 ms**, **275 nœuds**,
+4,3 Mo de JS), grille tablette à 3 colonnes occupant toute la largeur.
+
+Suite `uitest/verif-fond-de-page.mjs` — **5/5** : le bas de chaque page reste
+au-dessus de la barre fixe.
+
+Non-régression, tout vert :
+
+| Suite | Résultat |
+|---|---|
+| `verif-iteration11` | 40/40 |
+| `verif-iteration9` | 38/38 |
+| `verif-iteration8` | 10/10 |
+| `verif-iteration7` | 15/15 |
+| `verif-iteration5` | 18/18 |
+| `verif-coherence` | 4/4 |
+| `verif-phase3-stadium` | 9/9 |
+| `geo-final` | 40/40 trajectoires |
+| `verif-pages-main` | 9 pages × 3 formats, TOUT EST VERT |
+| ESLint | 0 erreur |
+| `npm test` (client) | 52/52 |
+| `vite build` | OK |
+
+> Trois suites héritées (5, 7 et 8) vérifiaient encore les plots à 390 et
+> 820 px. Elles ont été **mises à jour, pas désactivées** : sous 1024 px elles
+> contrôlent désormais les cinq cartes, la bannière et la barre du bas — c'est
+> plus exigeant que l'ancien contrôle. Au-dessus, l'ancien test est inchangé.
+
+## 8. Ce qui n'a pas été touché
+
+Routes, permissions, dépôt, retrait, transactions, authentification, règles
+financières, Supabase, politiques RLS, Edge Functions : aucune modification.
+Les pages réutilisent leurs composants et leurs services existants ; seule
+l'enveloppe change. Aucun fichier supprimé.
+
+## 9. Anomalies restantes
+
+- Aucune bloquante. Le contour du bouton « Précédent » à l'étape 2 du dépôt
+  paraît pâle sur fond sombre ; c'est un choix de contraste du design system,
+  non modifié ici pour ne pas toucher aux couleurs validées.
+- Les vues d'administration comportent des tableaux larges : ils défilent
+  horizontalement dans leur conteneur, la page ne déborde pas.

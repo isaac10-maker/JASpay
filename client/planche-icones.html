@@ -1,0 +1,42 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><style>
+body{margin:0;background:#050b16;color:#fff;font-family:Inter,system-ui,sans-serif;padding:38px}
+h3{margin:0 0 4px;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.45);font-weight:600}
+.rangee{display:flex;gap:26px;align-items:center;flex-wrap:wrap;margin:14px 0 34px}
+.box{display:flex;flex-direction:column;align-items:center;gap:8px;width:104px}
+.b{width:64px;height:64px;border-radius:18px;display:grid;place-items:center;
+   background:linear-gradient(180deg,rgba(11,37,69,.95),rgba(6,19,38,.98));
+   border:1px solid rgba(0,217,255,.26);box-shadow:0 10px 26px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.06)}
+.b svg{width:30px;height:30px}
+.b.on{border-color:rgba(163,255,18,.62);box-shadow:0 0 0 1px rgba(163,255,18,.28),0 10px 26px rgba(0,0,0,.5)}
+.b.sm{border-radius:12px;width:44px;height:44px}
+.b.sm svg{width:22px;height:22px}
+.cap{font-size:11px;color:rgba(226,240,252,.66)}
+</style></head><body>
+<h3>Cartes mobiles — 64 px</h3>
+<div class="rangee" id="r1"></div>
+<h3>Barre du bas — 44 px (actif en vert)</h3>
+<div class="rangee" id="r2"></div>
+<h3>Micro-détail — 20 px (lisibilité)</h3>
+<div class="rangee" id="r3"></div>
+<script type="module">
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import { Icone, ICONE_DESTINATION, NOMS_ICONES } from '/src/features/stadium/stadiumIcons.jsx';
+
+const noms = ['home','wallet','history','upload','user','shield','headset','gear','bell','notebook','menu','back'];
+const etiquette = {home:'Accueil',wallet:'Dépôt',history:'Transactions',upload:'Retrait',user:'Mon compte',shield:'Sécurité',headset:'Support',gear:'Admin',bell:'Cloche',notebook:'Mes numéros',menu:'Menu',back:'Retour'};
+
+function Rangee({ids, cls, actifIndex}) {
+  return ids.map((n,i)=>React.createElement('div',{className:'box',key:n},
+    React.createElement('div',{className:`b ${cls} ${i===actifIndex?'on':''}`}, React.createElement(Icone,{nom:n})),
+    React.createElement('span',{className:'cap'}, etiquette[n]||n)
+  ));
+}
+createRoot(document.getElementById('r1')).render(React.createElement(Rangee,{ids:noms,cls:''}));
+createRoot(document.getElementById('r2')).render(React.createElement(Rangee,{ids:['home','wallet','history','upload','user'],cls:'sm',actifIndex:0}));
+createRoot(document.getElementById('r3')).render(
+  noms.map(n=>React.createElement('div',{className:'box',key:n,style:{width:60}},
+    React.createElement('div',{style:{width:20,height:20,color:'#fff'},}, React.createElement(Icone,{nom:n,halo:false})),
+    React.createElement('span',{className:'cap',style:{fontSize:9}}, etiquette[n]||n)))
+);
+</script></body></html>

@@ -1,27 +1,41 @@
 /**
- * StadiumIcônes — LE système d'icônes de JASpay, un seul style.
+ * StadiumIcons — LE système d'icônes de JASpay.
  *
  * ===========================================================================
- * RÈGLE UNIQUE, APPLIQUÉE À TOUS LES PICTOGRAMMES
+ * UN SEUL SYSTÈME, POUR MOBILE, TABLETTE ET ORDINATEUR
  * ===========================================================================
- *   - grille 24 × 24, zone utile 20 × 20 (2 px de respiration de chaque côté) ;
- *   - trait `stroke` de 1.7, jamais de remplissage ;
- *   - bouts et jonctions arrondis (`round`) ;
- *   - aucune couleur en dur : tout passe par `currentColor`, donc une icône est
- *     blanche dans un onglet au repos et vert néon quand l'onglet est actif.
+ * Même grille (24 × 24, zone utile 20 × 20), même épaisseur de trait (1,7),
+ * mêmes arrondis, même langage de couleur. Une icône posée dans une carte
+ * mobile, dans la barre du bas ou dans le header du stade est donc
+ * rigoureusement la même : elle ne « grossit » pas, elle change d'échelle.
  *
- * ---------------------------------------------------------------------------
+ * ===========================================================================
+ * CE QUI REND LE TRAIT PREMIUM PLUTÔT QUE RUDIMENTAIRE
+ * ===========================================================================
+ *   1. une grille OPTIQUE : chaque forme est centrée à l'œil, pas au
+ *      millimètre — c'est ce qui fait qu'un jeu d'icônes « s'aligne » ;
+ *   2. un tracé principal net + une PARTIE ACCENT (lime) : le détail qui
+ *      donne la profondeur (le couvercle du portefeuille, l'aiguille de
+ *      l'horloge, la pastille du casque…) ;
+ *   3. un halo lumineux très doux (`feGaussianBlur` sur le trait) : la matière
+ *      lumineuse du stade, sans coloration criarde ;
+ *   4. aucune couleur en dur sur le tracé : `currentColor` partout, donc le
+ *      blanc au repos et le vert néon à l'état actif.
+ *
+ * Les identifiants de filtre sont uniques par instance (`useId`) : plusieurs
+ * icônes sur la même page ne peuvent pas se voler leur halo.
+ *
+ * ===========================================================================
  * POURQUOI PAS UNE BIBLIOTHÈQUE TIERCE
- * ---------------------------------------------------------------------------
- * Mélanger deux bibliothèques, c'est deux grilles, deux épaisseurs de trait et
- * deux façons d'arrondir : à l'écran, ça se voit immédiatement. Les dix
- * pictogrammes ci-dessous sont donc dessinés ici, sur la MÊME grille. Ils
- * s'alignent optiquement les uns avec les autres, quel que soit l'écran.
- *
- * Ce fichier remplace les anciennes icônes 3D en image : la direction
- * artistique validée est un trait fin et contemporain, pas un objet coloré.
+ * ===========================================================================
+ * Mélanger deux bibliothèques, c'est deux grilles, deux épaisseurs et deux
+ * façons d'arrondir — cela se voit immédiatement. Les pictogrammes sont donc
+ * dessinés ici, sur la même grille, et exportés par un seul composant.
  */
 
+import { useId } from 'react';
+
+/** Tracé principal : net, régulier, arrondi. */
 const TRAIT = {
   fill: 'none',
   stroke: 'currentColor',
@@ -30,109 +44,142 @@ const TRAIT = {
   strokeLinejoin: 'round',
 };
 
-/** Les tracés, un par pictogramme. Aucun n'a de couleur propre. */
+/** Accent : la partie « signal » du pictogramme, en vert lime. */
+const ACCENT = {
+  fill: 'none',
+  stroke: 'var(--sd-icone-accent, #a3ff12)',
+  strokeWidth: 1.7,
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+};
+
+/**
+ * Chaque pictogramme = un tracé `principal` + une partie `accent` facultative.
+ * L'accent n'est jamais décoratif : il porte une information (le rabat du
+ * portefeuille, l'aiguille de l'horloge, le témoin du casque…).
+ */
 const TRACES = {
-  /* Accueil — maison */
-  home: (
-    <>
-      <path d="M3.6 10.6 12 3.8l8.4 6.8" />
-      <path d="M5.9 9.8V20h12.2V9.8" />
-      <path d="M10.1 20v-4.6h3.8V20" />
-    </>
-  ),
+  /* Accueil — maison : le toit est accentué, comme un seuil éclairé. */
+  home: {
+    principal: (
+      <>
+        <path d="M4.1 10.9 12 4.4l7.9 6.5" />
+        <path d="M6.3 10.2V19.6h11.4v-9.4" />
+        <path d="M10.2 19.6v-4.5h3.6v4.5" />
+      </>
+    ),
+    accent: <path d="M12 4.4 4.1 10.9" />,
+  },
 
-  /* Dépôt — portefeuille */
-  wallet: (
-    <>
-      <rect x="3.2" y="6.4" width="17.6" height="13.4" rx="2.6" />
-      <path d="M3.2 11.1h17.6" />
-      <path d="M16.2 15.2h2.2" />
-      <path d="M6.4 6.4V5.2A1.8 1.8 0 0 1 8.2 3.4h7" />
-    </>
-  ),
+  /* Dépôt — portefeuille : le rabat accentué dit « on crédite ». */
+  wallet: {
+    principal: (
+      <>
+        <rect x="3.2" y="6.8" width="17.6" height="12.9" rx="2.8" />
+        <path d="M6.6 6.8V5.5a1.9 1.9 0 0 1 1.9-1.9h6.6" />
+        <path d="M16.1 13.2h2.3" />
+      </>
+    ),
+    accent: <path d="M3.2 11.3h17.6" />,
+    plein: <circle cx="16.4" cy="13.2" r="1.15" fill="var(--sd-icone-accent,#a3ff12)" stroke="none" />,
+  },
 
-  /* Transactions — historique (horloge à remontée) */
-  history: (
-    <>
-      <path d="M3.6 12a8.4 8.4 0 1 0 2.7-6.2" />
-      <path d="M3.4 4.6v4.2h4.2" />
-      <path d="M12 7.8V12l3 1.8" />
-    </>
-  ),
+  /* Transactions — horloge à remontée : l'aiguille est l'accent. */
+  history: {
+    principal: (
+      <>
+        <path d="M3.6 12a8.4 8.4 0 1 0 2.7-6.2" />
+        <path d="M3.4 4.8v4.2h4.2" />
+      </>
+    ),
+    accent: <path d="M12 7.6V12l3.1 1.9" />,
+  },
 
-  /* Retrait — flèche vers le haut */
-  upload: (
-    <>
-      <path d="M12 20V4.6" />
-      <path d="M6.2 10.2 12 4.4l5.8 5.8" />
-    </>
-  ),
+  /* Retrait — flèche montante : la pointe est accentuée. */
+  upload: {
+    principal: (
+      <>
+        <path d="M12 19.6V6.2" />
+        <path d="M8.4 19.6h7.2" />
+      </>
+    ),
+    accent: <path d="M6.6 11 12 5.6l5.4 5.4" />,
+  },
 
-  /* Mon compte — silhouette tête + épaules */
-  user: (
-    <>
-      <circle cx="12" cy="8.1" r="3.7" />
-      <path d="M4.6 20.2a7.4 7.4 0 0 1 14.8 0" />
-    </>
-  ),
+  /* Mon compte — silhouette humaine (tête + épaules), jamais des initiales. */
+  user: {
+    principal: (
+      <>
+        <circle cx="12" cy="8.3" r="3.7" />
+        <path d="M4.8 20.1a7.2 7.2 0 0 1 14.4 0" />
+      </>
+    ),
+    accent: <path d="M5.6 18.6a7.2 7.2 0 0 1 2.6-4.1" />,
+  },
 
-  /* Don / main tendue */
-  handshake: (
-    <>
-      <path d="M6.2 11.4 9.8 8l2.2 2.2 2.2-2.2 3.6 3.4" />
-      <path d="M3.4 9.6h2.6v6.2H3.4z" />
-      <path d="M18 9.6h2.6v6.2H18z" />
-      <path d="M9.8 8v7.6M14.2 8v7.6" />
-      <path d="M9.8 15.6h4.4" />
-    </>
-  ),
+  /* Sécurité — bouclier coché. */
+  shield: {
+    principal: <path d="M12 3.5 5.2 6v5.9c0 3.9 2.8 6.9 6.8 8.3 4-1.4 6.8-4.4 6.8-8.3V6z" />,
+    accent: <path d="m9.2 11.7 2.1 2.2 3.8-4.1" />,
+  },
 
-  /* Sécurité — bouclier coché */
-  shield: (
-    <>
-      <path d="M12 3.4 5 6v6.1c0 4 2.9 7.1 7 8.5 4.1-1.4 7-4.5 7-8.5V6z" />
-      <path d="m9.1 11.8 2.1 2.2 3.9-4.2" />
-    </>
-  ),
+  /* Support — casque : le témoin du micro est l'accent. */
+  headset: {
+    principal: (
+      <>
+        <path d="M4.6 14.3v-2.1a7.4 7.4 0 0 1 14.8 0v2.1" />
+        <rect x="2.9" y="13.3" width="3.7" height="5.9" rx="1.6" />
+        <rect x="17.4" y="13.3" width="3.7" height="5.9" rx="1.6" />
+      </>
+    ),
+    accent: <path d="M18.5 19.2a3.3 3.3 0 0 1-3.1 2.1h-2.1" />,
+  },
 
-  /* Support — casque */
-  headset: (
-    <>
-      <path d="M4.4 14.4v-2.2a7.6 7.6 0 0 1 15.2 0v2.2" />
-      <rect x="2.8" y="13.4" width="3.8" height="6" rx="1.6" />
-      <rect x="17.4" y="13.4" width="3.8" height="6" rx="1.6" />
-      <path d="M18.6 19.4a3.4 3.4 0 0 1-3.2 2.2h-2.2" />
-    </>
-  ),
+  /* Administration — trois curseurs (lisible à 15 px, contrairement à un engrenage). */
+  gear: {
+    principal: (
+      <>
+        <path d="M3.5 7.3h3.9M12.4 7.3h8.1M3.5 12h7.8M16.5 12h4M3.5 16.7h2.5M10.7 16.7h9.8" />
+        <circle cx="9.9" cy="7.3" r="2.2" />
+        <circle cx="8.3" cy="16.7" r="2.2" />
+      </>
+    ),
+    accent: <circle cx="14.2" cy="12" r="2.2" />,
+  },
 
-  /* Administration — réglages (trois curseurs).
-     Un engrenage à huit dents devient une roue de soleil illisible à 15 px ;
-     trois curseurs restent nets à toutes les tailles et disent la même chose. */
-  gear: (
-    <>
-      <path d="M3.4 7.2h4.2M12.2 7.2h8.4M3.4 12h8.4M16.4 12h4.2M3.4 16.8h2.6M10.6 16.8h10" />
-      <circle cx="9.9" cy="7.2" r="2.3" />
-      <circle cx="14.1" cy="12" r="2.3" />
-      <circle cx="8.3" cy="16.8" r="2.3" />
-    </>
-  ),
+  /* Notifications — cloche : le battant est l'accent. */
+  bell: {
+    principal: (
+      <>
+        <path d="M18.1 9.6a6.1 6.1 0 0 0-12.2 0c0 4.3-1.8 5.7-1.8 5.7h15.8s-1.8-1.4-1.8-5.7z" />
+        <path d="M9.7 18.3h4.6" />
+      </>
+    ),
+    accent: <path d="M13.9 18.4a2 2 0 0 1-3.8 0" />
+      ,
+    plein: <circle cx="12" cy="9.4" r="1.05" fill="var(--sd-icone-accent,#a3ff12)" stroke="none" />,
+  },
 
-  /* Notifications — cloche */
-  bell: (
-    <>
-      <path d="M18 9.4a6 6 0 0 0-12 0c0 4.3-1.7 5.6-1.7 5.6h15.4S18 13.7 18 9.4z" />
-      <path d="M13.7 18.2a2 2 0 0 1-3.4 0" />
-    </>
-  ),
+  /* Mes numéros — carnet. */
+  notebook: {
+    principal: (
+      <>
+        <rect x="5.6" y="3.6" width="12.9" height="16.8" rx="2.4" />
+        <path d="M12.9 8.6h3.2M12.9 12.1h3.2" />
+      </>
+    ),
+    accent: <path d="M9.4 3.6v16.8" />,
+  },
 
-  /* Mes numéros — carnet */
-  notebook: (
-    <>
-      <rect x="5.4" y="3.4" width="13.2" height="17.2" rx="2.2" />
-      <path d="M9.4 3.4v17.2" />
-      <path d="M12.6 8.4h3.6M12.6 12h3.6" />
-    </>
-  ),
+  /* Menu — trois traits (header mobile). */
+  menu: {
+    principal: <path d="M4.4 7.6h15.2M4.4 12h15.2M4.4 16.4h15.2" />,
+  },
+
+  /* Retour — chevron. */
+  back: {
+    principal: <path d="M14.4 5.8 8.2 12l6.2 6.2" />,
+  },
 };
 
 /**
@@ -143,10 +190,15 @@ const TRACES = {
  * @param {string} [className]
  * @param {string} [titre]    si fourni, l'icône devient informative (sinon elle
  *                            est décorative et masquée aux lecteurs d'écran)
+ * @param {boolean} [halo]    halo lumineux (par défaut : oui, sauf si
+ *                            l'utilisateur a demandé moins d'effets)
  */
-export function Icone({ nom, taille, className = 'sd-icone', titre }) {
+export function Icone({ nom, taille, className = 'sd-icone', titre, halo = true }) {
   const trace = TRACES[nom];
+  const id = useId();
   if (!trace) return null;
+  const idHalo = `sd-halo-${id.replace(/[:]/g, '')}`;
+
   return (
     <svg
       viewBox="0 0 24 24"
@@ -156,10 +208,28 @@ export function Icone({ nom, taille, className = 'sd-icone', titre }) {
       role={titre ? 'img' : undefined}
       aria-hidden={titre ? undefined : 'true'}
       focusable="false"
-      {...TRAIT}
     >
       {titre ? <title>{titre}</title> : null}
-      {trace}
+      {halo && (
+        <defs>
+          {/* Halo : le même trait, flouté, très légèrement coloré. C'est la
+              « finition lumineuse » du stade, à dose homéopathique : elle ne
+              se voit pas comme un effet, elle donne du corps au tracé. */}
+          <filter id={idHalo} x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="0.55" />
+          </filter>
+        </defs>
+      )}
+      {halo && (
+        <g filter={`url(#${idHalo})`} opacity="0.55" style={{ color: 'var(--sd-icone-lueur, #00d9ff)' }}>
+          <g {...TRAIT} stroke="currentColor" strokeWidth="1.9">
+            {trace.principal}
+          </g>
+        </g>
+      )}
+      <g {...TRAIT}>{trace.principal}</g>
+      {trace.accent && <g {...ACCENT}>{trace.accent}</g>}
+      {trace.plein}
     </svg>
   );
 }
@@ -171,8 +241,8 @@ export const ICONES = TRACES;
 export const NOMS_ICONES = Object.keys(TRACES);
 
 /**
- * Correspondance destination → pictogramme, une seule source de vérité pour
- * la scène, la barre du stade et les pages réelles.
+ * Correspondance destination → pictogramme : une seule source de vérité pour
+ * la scène, la barre du stade, les cartes mobiles et la barre du bas.
  */
 export const ICONE_DESTINATION = {
   accueil: 'home',

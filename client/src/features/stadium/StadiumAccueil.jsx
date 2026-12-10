@@ -44,6 +44,11 @@ import StadiumBandeaux from './StadiumBandeaux';
 import StadiumTitre from './StadiumTitre';
 import StadiumZoom from './StadiumZoom';
 import { destinationsAffichees, usePortrait, useStadiumCamera } from './useStadiumCamera';
+import { useMobile } from '../../hooks/useMobile';
+import AccueilMobile from '../mobile/AccueilMobile';
+import MobileShell from '../../components/MobileShell';
+import '../../styles/mobile-shell.css';
+import '../../styles/accueil-mobile.css';
 import { DESTINATIONS, TIMING, trouverDestination } from './stadium';
 import './stadium.css';
 
@@ -64,6 +69,7 @@ export default function StadiumAccueil() {
   const [zoom, setZoom] = useState(null);
   const [simplifie, setSimplifie] = useState(false);
 
+  const mobile = useMobile();
   const portrait = usePortrait();
   const animationReduite = reduireMouvement;
 
@@ -169,6 +175,21 @@ export default function StadiumAccueil() {
   );
 
   const destinationCouranteObj = trouverDestination(destinationCourante);
+
+  /* SOUS 1024 px : COMPOSITION MOBILE, SANS BALLE NI CAMÉRA.
+     Le décor en perspective, les socles peints et la trajectoire du ballon ne
+     peuvent pas tenir sur 390 px sans que les textes se chevauchent. On monte
+     donc `AccueilMobile` — mêmes destinations, mêmes routes protégées, mêmes
+     images, mais une mise en page conçue pour le pouce.
+     Le crochet est appelé AVANT tout retour anticipé : les crochets de ce
+     composant restent ainsi toujours dans le même ordre. */
+  if (mobile) {
+    return (
+      <MobileShell>
+        <AccueilMobile destinationCourante="/" />
+      </MobileShell>
+    );
+  }
 
   return (
     <div

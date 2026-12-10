@@ -57,6 +57,9 @@ const DUREE_TOAST_MS = 8000;
  * @returns {{notifications: Array, retirer: Function, compteur: number,
  *            dernieres: Array, reinitialiserCompteur: Function}}
  */
+/** Compteur de canaux : un numéro par instance de hook, jamais réutilisé. */
+let compteurAbonnements = 0;
+
 export function useTransactionNotifications({ portee, userId, estAgentSeul = false }) {
   const [notifications, setNotifications] = useState([]);
   const [compteur, setCompteur] = useState(0);
@@ -66,6 +69,22 @@ export function useTransactionNotifications({ portee, userId, estAgentSeul = fal
   // Instant du montage : ignore tout evenement anterieur.
   const monteA = useRef(Date.now());
   const canalRef = useRef(null);
+  /* Identifiant d'abonnement unique.
+
+     Supabase déduplique les canaux PAR NOM : `supabase.channel('transactions:utilisateur:42')`
+     appelé deux fois renvoie LA MÊME instance. Ce hook est maintenant monté deux fois en
+     même temps (le header mobile et l'accueil écoutent tous deux les retours d'opération) :
+     le second appel tombait sur le canal déjà abonné et `.on()` levait
+     « cannot add postgres_changes callbacks after subscribe() », ce qui faisait tomber
+     tout l'arbre React.
+
+     On suffixe donc le nom avec un compteur propre au hook. La portée et les filtres
+     restent identiques — c'est toujours la même table, les mêmes politiques RLS, aucune
+     donnée supplémentaire n'est exposée. */
+  const instanceRef = useRef(null);
+  if (instanceRef.current === null) {
+    instanceRef.current = ++compteurAbonnements;
+  }
   // Compteur de re-rendu : permet d'ignorer les reponses tardives apres
   // demontage, sans provoquer de mise a jour sur composant demonte.
   const actifRef = useRef(true);
@@ -93,9 +112,9 @@ export function useTransactionNotifications({ portee, userId, estAgentSeul = fal
     actifRef.current = true;
     if (!portee || !userId) return undefined;
 
-    // Un canal par portee et par utilisateur : jamais partage entre deux
-    // sessions, jamais deux abonnements concurrents.
-    const nomCanal = `transactions:${portee}:${userId}`;
+    // Un canal par instance, par portee et par utilisateur : jamais partage
+    // entre deux sessions, jamais deux abonnements concurrents sur le meme nom.
+    const nomCanal = `transactions:${portee}:${userId}:${instanceRef.current}`;
 
     // Eviter un double abonnement (StrictMode, remontage rapide).
     if (canalRef.current) {

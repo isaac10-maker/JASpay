@@ -37,7 +37,16 @@ export default function Starfield() {
     return () => mediaQuery.removeEventListener('change', handler);
   }, []);
 
-  const animationStyle = reducedMotion ? 'none' : 'animStar linear infinite';
+  /* SUR TÉLÉPHONE ET TABLETTE, LES ÉTOILES NE DÉFILENT PAS.
+     Trois calques animés en boucle permanente, sur un écran qui tient dans la
+     main, coûtent de la batterie pour un effet à peine perceptible — et la
+     direction artistique demande justement d'éviter les animations permanentes
+     inutiles sur mobile. Les étoiles restent : elles sont immobiles. */
+  const compact =
+    typeof window !== 'undefined' && window.matchMedia
+      ? window.matchMedia('(max-width: 1023px)').matches
+      : false;
+  const animationStyle = reducedMotion || compact ? 'none' : 'animStar linear infinite';
 
   return (
     <>

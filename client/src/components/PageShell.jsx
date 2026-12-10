@@ -8,6 +8,8 @@ import { useAuth } from '../context/AuthContext';
 import jaspayWordmark from '../assets/images/logos/jaspay-wordmark.png';
 import jaspayMark from '../assets/images/logos/jaspay-mark.png';
 import MenuMarquee from './MenuMarquee';
+import MobileShell from './MobileShell';
+import { useMobile } from '../hooks/useMobile';
 // Les mêmes icônes 3D que le stade : un onglet garde son pictogramme partout
 // dans l'application. Aucune requête réseau, ce sont des fichiers du bundle.
 import { Icone } from '../features/stadium/stadiumIcons';
@@ -36,6 +38,16 @@ import fondPagesPortrait from '../assets/images/stadium/stadium-fond-pages-portr
 export default function PageShell({ children, maxWidth = 'max-w-7xl' }) {
   const { user, signOut, isAdmin, isSuperAdmin, isAgent, isModerator } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
+  const mobile = useMobile();
+
+  /* SOUS 1024 px : LA COQUILLE MOBILE PREND LE RELAIS.
+     Même contenu, même logique, mais un header compact collant et une barre de
+     navigation fixe en bas — sur toutes les pages, conformément à la décision
+     du propriétaire. Le contenu passé en `children` est rendu tel quel : aucune
+     page ne change de comportement, seule son enveloppe change. */
+  if (mobile) {
+    return <MobileShell>{children}</MobileShell>;
+  }
 
   const isAdminOrAgent = isSuperAdmin || isAdmin || isAgent || isModerator;
 

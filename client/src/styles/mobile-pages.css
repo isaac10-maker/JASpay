@@ -1,0 +1,165 @@
+/* ===========================================================================
+   FORMULAIRES ET CONTENUS — MOBILES ET TABLETTES
+   ===========================================================================
+   Ces règles ne s'appliquent QUE sous 1024 px. Elles corrigent ce que le
+   propriétaire a photographié : formulaires étirés sur toute la largeur, cartes
+   bookmakers démesurées, boutons qui prennent un tiers de l'écran, contenu qui
+   passe sous la barre de navigation fixe.
+
+   Aucune règle n'est copiée depuis l'ordinateur : on ne réduit rien avec
+   `transform: scale()`, on redéfinit des dimensions réelles.
+   =========================================================================== */
+
+@media (max-width: 1023px) {
+  /* --- Colonne de lecture -------------------------------------------------
+     Un formulaire de 390 px avec 14 px de marge respire ; le même étiré sur
+     820 px devient illisible. On plafonne la largeur utile et on la centre. */
+  .responsive-container {
+    width: 100%;
+    max-width: 560px;
+    margin-inline: auto;
+    padding-inline: 14px;
+  }
+
+  .ms-contenu > .responsive-container {
+    padding-bottom: 8px;
+  }
+
+  /* --- Cartes ------------------------------------------------------------
+     Les cartes du design system gardent leur aspect, elles perdent juste leur
+     rembourrage d'ordinateur (2,5 rem) qui, sur téléphone, poussait le contenu
+     hors de l'écran. */
+  .card,
+  .glass-panel,
+  .glass-panel-hover {
+    border-radius: 16px;
+    padding: 16px;
+  }
+
+  /* --- Champs ------------------------------------------------------------
+     16 px de police minimum : en dessous, iOS zoome automatiquement sur le
+     champ dès qu'on le touche. */
+  .input-field,
+  .input-field-dark,
+  input[type='text'],
+  input[type='email'],
+  input[type='tel'],
+  input[type='number'],
+  input[type='password'],
+  select,
+  textarea {
+    font-size: 16px;
+    min-height: 48px;
+    border-radius: 12px;
+  }
+
+  textarea {
+    min-height: 96px;
+  }
+
+  .label-text {
+    font-size: 13px;
+    margin-bottom: 6px;
+  }
+
+  /* --- Boutons -----------------------------------------------------------
+     Hauteur normale (52 px), jamais « toute la hauteur restante ». */
+  .btn-primary,
+  .btn-secondary,
+  .btn-danger {
+    min-height: 52px;
+    height: auto;
+    border-radius: 12px;
+    padding-block: 12px;
+    font-size: 15px;
+    line-height: 1.2;
+    white-space: normal;
+  }
+
+  /* --- Cartes bookmakers -------------------------------------------------
+     Elles restaient hautes comme des vignettes : 120 px pour un logo de 28 px.
+     On les ramène à une ligne de 56 px, logo à hauteur fixe (proportions
+     conservées), nom tronqué proprement s'il est trop long. */
+  .ms-contenu form label.flex.items-center {
+    min-height: 56px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    gap: 10px;
+  }
+
+  /* Le logo du bookmaker garde son ratio : hauteur imposée, largeur libre. */
+  .ms-contenu label img {
+    height: 22px !important;
+    width: auto !important;
+    max-width: 92px !important;
+    object-fit: contain;
+  }
+
+  /* --- Frise des étapes --------------------------------------------------
+     Sept pastilles de 32 px + six traits de 16 px + les marges = 350 px : à
+     360 px de large, la frise débordait de l'écran. On remplace les grosses
+     pastilles par des points, et le trait prend la place restante. */
+  .ms-contenu .w-8.h-8.rounded-full {
+    width: 22px;
+    height: 22px;
+    font-size: 10px;
+    flex: 0 0 auto;
+  }
+
+  .ms-contenu .h-px {
+    flex: 1 1 auto;
+    min-width: 6px;
+    width: auto !important;
+  }
+
+  /* --- Titres ------------------------------------------------------------
+     Hiérarchie stable : un titre de page ne descend jamais sous 20 px, un
+     sous-titre reste lisible, et rien ne dépasse horizontalement. */
+  .ms-contenu h1 {
+    font-size: 20px;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  .ms-contenu h2 {
+    font-size: 16px;
+    line-height: 1.3;
+  }
+
+  .ms-contenu p,
+  .ms-contenu li {
+    overflow-wrap: anywhere;
+  }
+
+  /* --- Tableaux et listes larges ----------------------------------------
+     Les écrans d'administration et l'historique défilent horizontalement
+     DANS leur conteneur : la page, elle, ne déborde jamais. */
+  .ms-contenu .overflow-x-auto {
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .ms-contenu table {
+    font-size: 13px;
+  }
+
+  /* --- Espacements -------------------------------------------------------
+     Le bas de page réserve la hauteur de la barre fixe : le dernier bouton
+     n'est jamais caché dessous. */
+  .ms-contenu {
+    scroll-padding-bottom: 96px;
+  }
+}
+
+/* Téléphones très étroits : les deux boutons côte à côte passent l'un sous
+   l'autre plutôt que de s'écraser. */
+@media (max-width: 359px) {
+  .responsive-container {
+    padding-inline: 12px;
+  }
+
+  .ms-contenu .flex.gap-3 > .btn-primary,
+  .ms-contenu .flex.gap-3 > .btn-secondary,
+  .ms-contenu .flex.gap-3 > .btn-danger {
+    width: 100%;
+  }
+}
