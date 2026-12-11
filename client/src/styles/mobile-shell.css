@@ -146,11 +146,9 @@
 .ms-contenu {
   flex: 1 1 auto;
   min-height: 0;
-  /* La barre du bas ET la bande d'annonces sont fixes : le contenu réserve
-     leur hauteur cumulée, plus les zones de sécurité des téléphones à encoche,
-     plus une marge de respiration. Sans cela, la bande recouvrait le dernier
-     bouton de la page (« Se déconnecter », « Enregistrer ce numéro »…). */
-  padding-bottom: calc(var(--ms-barre) + 36px + env(safe-area-inset-bottom, 0px));
+  /* La barre du bas est fixe : le contenu réserve sa hauteur, plus les zones
+     de sécurité des téléphones à encoche. */
+  padding-bottom: calc(var(--ms-bas) + 12px);
 }
 
 /* --- Barre de navigation fixe ------------------------------------------ */
@@ -226,7 +224,7 @@
 
 @media (min-width: 768px) {
   .ms-header { padding: 0 24px; }
-  .ms-contenu { padding-bottom: calc(var(--ms-barre) + 56px + env(safe-area-inset-bottom, 0px)); }
+  .ms-contenu { padding-bottom: calc(var(--ms-bas) + 24px); }
   .ms-barre-lien { min-height: 52px; }
   .ms-barre-icone { width: 24px; height: 24px; }
   .ms-barre-nom { font-size: 11px; }

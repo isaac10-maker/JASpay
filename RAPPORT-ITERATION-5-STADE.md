@@ -774,3 +774,90 @@ Le bouton « Précédent » du dépôt (contraste) et les migrations 018/019/020
 restent en l'état, comme demandé. Aucune route, aucun droit, aucune règle
 financière, aucune politique RLS, aucune Edge Function modifiée. Aucun fichier
 supprimé.
+
+---
+
+# Itération 14 — Correction : bandeau unique, arc, sélection de texte
+
+Trois reproches justes. Ils sont corrigés, et la bande du coin disparaît.
+
+## 1. « Je n'ai jamais demandé une autre bande d'annonces »
+
+Exact : la demande était d'ajuster **la rentrée du message**, pas d'ajouter un
+second bandeau. J'avais lu « entre sous une autre bande dans le coin de
+l'écran » comme « crée une bande dans le coin ». C'était une sur-interprétation.
+
+Supprimés : `components/BandeAnnonces.jsx`, `BandeAnnoncesGlobale.jsx`,
+`styles/bande-annonces.css`, et son montage dans `App.jsx`. Les réserves de
+hauteur et les tests qui s'y rapportaient ont été retirés aussi (rien ne reste
+en suspens).
+
+**Il n'y a donc plus qu'un seul bandeau : celui du header.** Et il est de
+retour sur téléphone et tablette (il avait été retiré à l'itération 13).
+
+## 2. Le message entre SOUS un petit « JASpay »
+
+C'est maintenant littéralement ce qui se passe :
+
+- à gauche du bandeau, un **cartouche fixe et opaque** : l'arc du logo, puis
+  « JASpay » en petit ;
+- le message **arrive par la droite** et **disparaît sous le cartouche** : sa
+  fenêtre commence exactement au bord droit du cartouche, et le cartouche est
+  au-dessus dans l'empilement (`z-index: 2` contre `1`, fond opaque
+  `#08182a`). Le texte y est donc réellement rogné, ce n'est pas un fondu ;
+- une ombre portée sur la droite du cartouche donne l'impression que le message
+  s'enfonce dessous ;
+- un message plus large que la fenêtre (c'est le cas sur téléphone) ne s'arrête
+  pas au milieu : il **traverse** entièrement, sinon sa fin ne serait jamais lue.
+
+Vérifié sur les trois tailles : cartouche à gauche (x = 0), collé au bord de la
+fenêtre à 1 px près, empilement correct, cartouche opaque, animation d'entrée
+active.
+
+## 3. « L'arc n'était pas bien intégré à la place de l'étoile »
+
+Deux causes, toutes deux corrigées :
+
+1. **L'arc était écrasé** : `PuceArc` avait été réglé trop petit, ses plumes se
+   refermaient en une tache verte à 12 px. Il est redessiné pour le petit format
+   (plumes plus espacées), agrandi à 15 px, et le bandeau passe de 24 à 28 px de
+   haut pour lui laisser de l'air.
+2. **Il n'apparaissait pas sur mobile** : la bande du coin l'avait remplacé.
+   Avec le retour du bandeau du header, l'arc est de nouveau devant chaque
+   message, sur toutes les tailles.
+
+## 4. Sélection de texte et copier-coller supprimés
+
+Deux garde-fous complémentaires :
+
+- `styles/index.css` : `user-select: none` sur `html`/`body`, ce qui supprime la
+  sélection à la souris et au doigt, donc la copie par le menu contextuel, et
+  `-webkit-touch-callout: none` pour le menu « Copier » d'iOS ;
+- `hooks/useAntiCopie.js`, monté une fois dans `App.jsx` : coupe Ctrl/Cmd + C,
+  X et A hors champ, le clic droit, et le glisser-déposer d'une sélection.
+
+**Les champs de saisie restent entièrement normaux** — c'est indispensable, sinon
+plus moyen de coller un identifiant de compte bookmaker ni d'utiliser un
+gestionnaire de mots de passe. `input`, `textarea`, `select`, `contenteditable`
+et tout élément `.selectable` gardent la sélection, Ctrl+A et le menu contextuel.
+
+Vérifié par `uitest/verif-anti-copie.mjs` — **8/8**, dont un vrai glisser de
+souris (`window.getSelection()` reste vide) et quatre contrôles qui prouvent que
+la saisie, elle, fonctionne toujours.
+
+## 5. Tests
+
+| Suite | Résultat |
+|---|---|
+| `verif-anti-copie` (nouvelle) | **8/8** |
+| `verif-identite` | **34/34** (réécrite pour le bandeau unique) |
+| `verif-iteration11` | **40/40** (vérifie désormais l'entrée sous le cartouche) |
+| `verif-responsive` / `-2` / `fond-de-page` | 213/213 · 10/10 · 5/5 |
+| itérations 9 / 8 / 7 / 5, cohérence, phase 3, pages | 38/38 · 10/10 · 15/15 · 18/18 · 4/4 · 9/9 · TOUT EST VERT |
+| ESLint · `npm test` · `vite build` | 0 erreur · 52/52 · OK |
+
+## 6. Ce qui n'a pas été touché
+
+Le bouton « Précédent » du dépôt et les migrations 018/019/020 restent en
+l'état. Aucune route, aucun droit, aucune règle financière, aucune politique
+RLS, aucune Edge Function modifiée. Aucun fichier métier supprimé.

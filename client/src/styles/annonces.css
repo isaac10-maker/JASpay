@@ -6,65 +6,128 @@
    Or ces pages ne chargent pas `stadium.css`. Tant que les styles vivaient
    là-bas, les icônes du bandeau n'étaient pas dimensionnées et s'affichaient
    en étoiles géantes.
+
+   LE GESTE : le message entre par la droite et DISPARAÎT SOUS le cartouche
+   « JASpay » posé à gauche. Ce n'est pas un fondu : la fenêtre du message
+   commence sous le cartouche, donc le texte y est réellement rogné.
    =========================================================================== */
-/* --- Le bandeau défilant des annonces du jour --------------------------- */
+
 .sd-annonces {
   position: relative;
+  display: flex;
+  align-items: stretch;
   overflow: hidden;
+  /* 28 px : assez haut pour que l'arc du cartouche reste lisible en réduction
+     (à 24 px ses plumes se refermaient en une seule tache verte). */
+  min-height: 28px;
+
   /* Même verre que le header, un ton plus bas : on lit une continuité, pas un
      second bandeau collé. */
   background: linear-gradient(180deg, rgba(6, 19, 38, 0.94) 0%, rgba(8, 26, 48, 0.88) 100%);
   -webkit-backdrop-filter: blur(8px) saturate(1.1);
   backdrop-filter: blur(8px) saturate(1.1);
   border-bottom: 1px solid rgba(0, 217, 255, 0.18);
-  /* Fine ligne de lumière, comme le filet du header. */
   box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.04);
 }
 
-.sd-annonces-piste {
-  display: flex;
-  width: max-content;
-  align-items: center;
-  gap: clamp(28px, 4vw, 64px);
-  padding: clamp(4px, 0.5vw, 7px) 0;
-  animation: sd-annonces-defile var(--sd-annonces-duree, 30s) linear infinite;
-}
-
-/* Sans mouvement : le bandeau ne défile pas, il reste lisible. */
-.sd-annonces-piste--fige {
-  animation: none;
-  flex-wrap: wrap;
-  justify-content: center;
-  width: 100%;
-  padding-inline: 12px;
-}
-
-@keyframes sd-annonces-defile {
-  from { transform: translate3d(0, 0, 0); }
-  to   { transform: translate3d(-50%, 0, 0); }
-}
-
-.sd-annonces-item {
+/* --- Le cartouche fixe, par-dessus le message ---------------------------- */
+.sd-annonces-cartouche {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 5px;
+  padding: 0 11px 0 9px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  color: #ffffff;
+
+  /* Le fond du bandeau doit être OPAQUE sous le cartouche, sinon le message
+     resterait visible en transparence pendant qu'il passe dessous. */
+  background: #08182a;
+  /* Une ombre portée sur la droite : le message a l'air de s'enfoncer sous le
+     cartouche, pas d'être simplement découpé au couteau. */
+  box-shadow:
+    6px 0 10px -4px rgba(4, 12, 24, 0.95),
+    inset -1px 0 0 rgba(0, 217, 255, 0.16);
+}
+
+.sd-annonces-cartouche-arc {
+  display: block;
+  flex: 0 0 auto;
+}
+
+.sd-annonces-cartouche-mot {
+  /* Le vert du « pay », pour rappeler le logo sans le recopier en entier. */
+  color: #ffffff;
+  font-size: 11.5px;
+}
+
+/* --- La fenêtre du message ---------------------------------------------- */
+.sd-annonces-fenetre {
+  flex: 1 1 auto;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  min-width: 0;
+  padding: 0 10px;
+}
+
+.sd-annonces-message {
+  display: block;
+  width: max-content;
+  max-width: none;
   white-space: nowrap;
   font-size: clamp(0.66rem, 0.8vw, 0.8rem);
-  line-height: 1.25;
-  color: rgba(255, 255, 255, 0.82);
+  line-height: 1.2;
+  color: rgba(255, 255, 255, 0.86);
+  /* Le geste : entrée par la droite, sortie par la gauche, sous le cartouche. */
+  animation: sd-annonces-entree 9s cubic-bezier(0.33, 0, 0.3, 1) both;
 }
 
-/* L'arc du logo, en guise de puce : c'est lui qui précède chaque message. */
-.sd-annonces-arc {
-  flex: 0 0 auto;
-  display: block;
+/* Le texte part hors de la fenêtre à droite, s'arrête pour être lu, puis sort
+   par la gauche où le cartouche le masque. */
+@keyframes sd-annonces-entree {
+  0% {
+    transform: translateX(100%);
+    opacity: 0.2;
+  }
+  18% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  78% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(-100%);
+  }
 }
 
-.sd-annonces-puce {
-  color: rgba(0, 217, 255, 0.45);
-  margin-left: 6px;
+/* Message plus large que la fenêtre : il TRAVERSE entièrement, sinon sa fin ne
+   serait jamais lue. La vitesse est proportionnelle à la longueur du texte. */
+.sd-annonces-message--large {
+  animation: sd-annonces-traversee var(--sd-annonces-traversee, 16s) linear both;
+}
+
+@keyframes sd-annonces-traversee {
+  /* Le message part ENTIÈREMENT à droite : il entre donc vraiment de sous le
+     bord de la fenêtre, et non au milieu de sa phrase. */
+  from { transform: translateX(100%); }
+  to   { transform: translateX(calc(-100% - 16px)); }
+}
+
+/* Mouvement réduit : le message ne glisse pas, il est simplement là. */
+.sd-annonces-message--fixe {
+  animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sd-annonces-piste { animation: none; flex-wrap: wrap; justify-content: center; width: 100%; }
+  .sd-annonces-message { animation: none; }
 }

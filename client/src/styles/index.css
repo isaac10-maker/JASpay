@@ -655,3 +655,53 @@ a:focus-visible {
   pointer-events: none;
   z-index: -1;
 }
+
+/* ===========================================================================
+   SÉLECTION DE TEXTE ET COPIER-COLLER
+   ===========================================================================
+   Demande du propriétaire : sur le site, on ne doit pas pouvoir sélectionner le
+   texte à la souris ni le copier. C'est une application financière : une
+   sélection accidentelle pendant un dépôt, ou un montant copié de travers, n'a
+   aucun intérêt et donne une impression de brouillon.
+
+   Deux garde-fous complémentaires :
+     1. `user-select: none` (ci-dessous) empêche la sélection à la souris et au
+        doigt, donc la copie par le menu contextuel ;
+     2. `hooks/useAntiCopie.js` coupe les raccourcis clavier (Ctrl+C, Ctrl+A,
+        Ctrl+X) et le menu contextuel.
+
+   ⚠ LES CHAMPS DE SAISIE RESTENT NORMAUX. C'est indispensable : sans cela, on
+   ne pourrait plus corriger un numéro de téléphone, coller un identifiant de
+   compte bookmaker, ni utiliser un gestionnaire de mots de passe. On ne
+   protège donc que l'AFFICHAGE, jamais la saisie.
+   =========================================================================== */
+html,
+body {
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none; /* pas de menu « Copier » iOS sur appui long */
+}
+
+/* La saisie, elle, reste entièrement normale. */
+input,
+textarea,
+select,
+option,
+[contenteditable='true'],
+[contenteditable=''],
+[contenteditable] {
+  -webkit-user-select: text;
+  -moz-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+/* Un montant, une référence de transaction ou une adresse peuvent avoir besoin
+   d'être relevés à la main sur un reçu : ces cas-là sont explicitement
+   autorisés au cas par cas. */
+.selectable,
+.selectable * {
+  -webkit-user-select: text;
+  user-select: text;
+}

@@ -27,6 +27,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Icone } from '../features/stadium/stadiumIcons';
 import lockupStade from '../assets/images/stadium/stadium-lockup.webp';
+import StadiumAnnonces from '../features/stadium/StadiumAnnonces';
 import StadiumNotifications from '../features/stadium/StadiumNotifications';
 import { useTransactionNotifications } from '../hooks/useTransactionNotifications';
 import '../styles/mobile-shell.css';
@@ -129,10 +130,10 @@ export default function MobileShell({ children }) {
         </div>
       </header>
 
-      {/* Les annonces ne sont plus un ruban sous le header : elles vivent
-          désormais dans la bande du coin (BandeAnnoncesGlobale), façon bandeau
-          d'information télévisé. `StadiumAnnonces` reste utilisé par l'accueil
-          de l'ordinateur. */}
+      {/* Le bandeau d'annonces du jour, collé sous le header — le même que sur
+          l'accueil de l'ordinateur. Le message entre SOUS le petit « JASpay »
+          qui l'ouvre : il semble surgir de derrière lui. */}
+      <StadiumAnnonces />
 
       <main className="ms-contenu">{children}</main>
 
