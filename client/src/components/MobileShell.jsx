@@ -26,8 +26,7 @@ import { useEffect } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Icone } from '../features/stadium/stadiumIcons';
-import jaspayWordmark from '../assets/images/logos/jaspay-wordmark.png';
-import StadiumAnnonces from '../features/stadium/StadiumAnnonces';
+import lockupStade from '../assets/images/stadium/stadium-lockup.webp';
 import StadiumNotifications from '../features/stadium/StadiumNotifications';
 import { useTransactionNotifications } from '../hooks/useTransactionNotifications';
 import '../styles/mobile-shell.css';
@@ -77,7 +76,7 @@ function BarreBasse({ avecAdmin }) {
   );
 }
 
-export default function MobileShell({ children, avecAnnonces = true }) {
+export default function MobileShell({ children }) {
   const { user, isAdmin, isSuperAdmin, isAgent, isModerator } = useAuth();
   const { pathname } = useLocation();
 
@@ -91,6 +90,7 @@ export default function MobileShell({ children, avecAnnonces = true }) {
     portee: 'utilisateur',
     userId: user?.id || null,
   });
+
   const avecAdmin = isSuperAdmin || isAdmin || isAgent || isModerator;
   const prenom = user?.user_metadata?.full_name?.split(' ')[0] || null;
 
@@ -105,7 +105,13 @@ export default function MobileShell({ children, avecAnnonces = true }) {
     <div className="ms-racine">
       <header className="ms-header">
         <Link to="/" className="ms-marque" aria-label="JASpay — accueil">
-          <img src={jaspayWordmark} alt="JASpay" height="26" decoding="async" fetchpriority="high" />
+          {/* Le header reprend LE MÊME lockup que la bannière d'accueil : l'arc
+              vert et blanc, puis « JAS » en blanc et « pay » en vert. Ce n'est
+              pas un déplacement — la bannière garde le sien — mais le même
+              fichier affiché aux deux endroits. Les deux « JASpay » ont donc
+              rigoureusement la même structure, et il n'y a plus de trait bleu
+              puisque ce lockup n'en a jamais eu. */}
+          <img src={lockupStade} alt="JASpay" height="30" width="139" decoding="async" fetchpriority="high" />
         </Link>
 
         <div className="ms-header-droite">
@@ -123,7 +129,10 @@ export default function MobileShell({ children, avecAnnonces = true }) {
         </div>
       </header>
 
-      {avecAnnonces && <StadiumAnnonces />}
+      {/* Les annonces ne sont plus un ruban sous le header : elles vivent
+          désormais dans la bande du coin (BandeAnnoncesGlobale), façon bandeau
+          d'information télévisé. `StadiumAnnonces` reste utilisé par l'accueil
+          de l'ordinateur. */}
 
       <main className="ms-contenu">{children}</main>
 

@@ -180,6 +180,18 @@ const TRACES = {
   back: {
     principal: <path d="M14.4 5.8 8.2 12l6.2 6.2" />,
   },
+
+  /* Déconnexion — une porte qui s'ouvre, la flèche qui en sort.
+     Le chambranle est le tracé principal ; la flèche, l'accent : c'est elle
+     qui porte le sens (« je sors »), pas le rectangle. */
+  logout: {
+    principal: (
+      <>
+        <path d="M13.6 4.6H6.6a1.9 1.9 0 0 0-1.9 1.9v11a1.9 1.9 0 0 0 1.9 1.9h7" />
+      </>
+    ),
+    accent: <path d="M15.9 8.6 19.4 12l-3.5 3.4M10.2 12h9" />,
+  },
 };
 
 /**

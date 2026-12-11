@@ -148,6 +148,48 @@
   .ms-contenu {
     scroll-padding-bottom: 96px;
   }
+
+  /* Les pages qui ne passent pas par `.responsive-container` (SavedNumbers,
+     Transactions…) ont leur propre `<div class="max-w-3xl mx-auto px-4…"> :
+     on leur applique la même réserve, sinon la bande du coin masquerait leur
+     dernier bouton. */
+  .ms-contenu > div[class*='max-w-'] {
+    padding-bottom: calc(var(--ms-barre) + 36px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* --- Bouton de déconnexion (onglet « Mon compte ») -----------------------
+   Rouge sobre, pas agressif : une déconnexion n'est pas une action
+   destructrice, mais elle doit se distinguer du vert de validation. */
+.ms-deconnexion {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 50px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 92, 92, 0.42);
+  background: linear-gradient(180deg, rgba(255, 92, 92, 0.14), rgba(255, 92, 92, 0.07));
+  color: #ff9b9b;
+  font-size: 15px;
+  font-weight: 600;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.ms-deconnexion:active {
+  background: rgba(255, 92, 92, 0.24);
+  border-color: rgba(255, 92, 92, 0.6);
+}
+
+.ms-deconnexion-icone {
+  width: 19px;
+  height: 19px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ms-deconnexion { transition: none; }
 }
 
 /* Téléphones très étroits : les deux boutons côte à côte passent l'un sous

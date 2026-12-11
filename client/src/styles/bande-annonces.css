@@ -1,0 +1,128 @@
+/* ===========================================================================
+   BANDE D'ANNONCES DU COIN — façon journal télévisé
+   ===========================================================================
+   Elle est en `position: fixed` : elle ne pousse rien, ne décale rien et ne
+   crée donc aucun saut de mise en page. Sur ordinateur elle occupe le coin
+   inférieur droit ; sur téléphone, elle prend toute la largeur au-dessus de
+   la barre du bas, parce qu'un cadre de 300 px sur 390 serait illisible.
+   =========================================================================== */
+
+.ba-bande {
+  position: fixed;
+  z-index: 45;
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  overflow: hidden;
+
+  /* Le verre du header, un ton plus sombre : la bande se lit comme un cartouche
+     posé sur l'image, pas comme un second header. */
+  background: linear-gradient(180deg, rgba(6, 19, 38, 0.97), rgba(4, 12, 24, 0.99));
+  border: 1px solid rgba(0, 217, 255, 0.30);
+  border-radius: 10px;
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+
+  /* Ordinateur : le coin inférieur droit, au-dessus de la barre du stade. */
+  right: 18px;
+  bottom: 18px;
+  width: min(420px, calc(100vw - 36px));
+  height: 38px;
+}
+
+/* --- Le cartouche de gauche ---------------------------------------------- */
+.ba-cartouche {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 11px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #061326;
+  background: linear-gradient(180deg, #a3ff12, #86e000);
+  /* Le chanfrein du cartouche : la découpe qui fait « incrustation TV ». */
+  clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  padding-right: 16px;
+}
+
+.ba-cartouche-arc {
+  display: block;
+  /* L'arc est vert sur vert : on le passe en bleu nuit, la couleur du texte. */
+  filter: brightness(0) saturate(100%) invert(9%) sepia(28%) saturate(2000%) hue-rotate(190deg) brightness(0.9);
+}
+
+/* --- La fenêtre du message ---------------------------------------------- */
+.ba-fenetre {
+  flex: 1 1 auto;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  min-width: 0;
+  /* Un fondu à droite : le message semble venir de derrière le bord. */
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 22px, #000 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 22px, #000 100%);
+}
+
+.ba-message {
+  display: block;
+  width: 100%;
+  font-size: 12.5px;
+  line-height: 1.3;
+  color: rgba(255, 255, 255, 0.92);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  /* Le geste : entrée par la droite, arrêt, sortie par la gauche. */
+  animation: ba-entree 620ms cubic-bezier(0.16, 0.84, 0.3, 1) both;
+}
+
+@keyframes ba-entree {
+  from {
+    transform: translateX(100%);
+    opacity: 0.15;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+/* Mouvement réduit : le message ne glisse pas, il est simplement là. */
+.ba-message--fixe {
+  animation: none;
+}
+
+/* --- Téléphone et tablette : pleine largeur, au-dessus de la barre ------ */
+@media (max-width: 1023px) {
+  .ba-bande {
+    left: 8px;
+    right: 8px;
+    bottom: calc(var(--ms-barre, 59px) + 8px);
+    width: auto;
+    height: 36px;
+    border-radius: 9px;
+  }
+
+  .ba-cartouche {
+    font-size: 9.5px;
+    letter-spacing: 0.04em;
+    padding: 0 9px;
+    padding-right: 13px;
+  }
+
+  .ba-message {
+    font-size: 11.5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ba-message { animation: none; }
+}

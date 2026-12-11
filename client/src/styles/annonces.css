@@ -54,11 +54,10 @@
   color: rgba(255, 255, 255, 0.82);
 }
 
-.sd-annonces-etoile {
+/* L'arc du logo, en guise de puce : c'est lui qui précède chaque message. */
+.sd-annonces-arc {
   flex: 0 0 auto;
-  width: 11px;
-  height: 11px;
-  color: var(--sd-vert, #a3ff12);
+  display: block;
 }
 
 .sd-annonces-puce {

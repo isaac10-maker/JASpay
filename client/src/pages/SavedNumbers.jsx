@@ -3,9 +3,10 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../hooks/useAuth';
 import BackButton from '../components/BackButton';
 import PageShell from '../components/PageShell';
+import DeconnexionMobile from '../features/mobile/DeconnexionMobile';
 
 export default function SavedNumbers() {
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
   const [numbers, setNumbers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -363,6 +364,11 @@ export default function SavedNumbers() {
             <li>Vous pouvez modifier ou supprimer un numéro à tout moment.</li>
           </ul>
         </div>
+
+        {/* Déconnexion : visible sur téléphone et tablette uniquement.
+            Sur ordinateur, elle reste là où elle a toujours été — dans le
+            menu de PageShell. On ne veut pas deux boutons identiques. */}
+        <DeconnexionMobile email={user?.email} onSignOut={signOut} />
       </div>
     </PageShell>
   );

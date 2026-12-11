@@ -13,6 +13,9 @@
   --ms-vert: #a3ff12;
   --ms-blanc: #ffffff;
   --ms-haut: 56px;
+  /* Hauteur réelle de la barre du bas, publiée pour les éléments flottants qui
+     doivent se poser DESSUS et non derrière (bande d'annonces, panneaux). */
+  --ms-barre: calc(59px + env(safe-area-inset-bottom, 0px));
   --ms-bas: calc(64px + env(safe-area-inset-bottom, 0px));
 
   min-height: 100svh;
@@ -49,13 +52,15 @@
 .ms-marque {
   display: inline-flex;
   align-items: center;
+  gap: 5px;
   min-width: 0;
 }
 .ms-marque img {
-  height: 26px;
+  height: 30px;
   width: auto;
   display: block;
 }
+/* L'arc, lui, garde ses couleurs : c'est la seule couleur du header. */
 
 .ms-header-droite {
   display: flex;
@@ -95,8 +100,11 @@
 /* Le composant de notifications apporte son propre <div> : on l'aligne sur le
    gabarit des deux pastilles rondes du header, et on force la cloche à remplir
    la zone (elle était dimensionnée pour la barre du stade, plus large). */
-.ms-rond--cloche { padding: 0; }
-.ms-rond--cloche .sd-notif { position: static; display: flex; }
+.ms-rond--cloche { padding: 0; position: relative; }
+.ms-rond--cloche .sd-notif { position: absolute; inset: 0; display: flex; }
+/* La pastille est positionnée par rapport au bouton, pas au <div> du composant :
+   sans cela elle se retrouve au centre et recouvre l'icône. */
+.ms-rond--cloche .sd-nav-cloche { position: relative; }
 .ms-rond--cloche .sd-nav-cloche {
   width: 100%;
   height: 100%;
@@ -138,9 +146,11 @@
 .ms-contenu {
   flex: 1 1 auto;
   min-height: 0;
-  /* La barre du bas est fixe : le contenu réserve sa hauteur, plus les zones
-     de sécurité des téléphones à encoche. */
-  padding-bottom: calc(var(--ms-bas) + 12px);
+  /* La barre du bas ET la bande d'annonces sont fixes : le contenu réserve
+     leur hauteur cumulée, plus les zones de sécurité des téléphones à encoche,
+     plus une marge de respiration. Sans cela, la bande recouvrait le dernier
+     bouton de la page (« Se déconnecter », « Enregistrer ce numéro »…). */
+  padding-bottom: calc(var(--ms-barre) + 36px + env(safe-area-inset-bottom, 0px));
 }
 
 /* --- Barre de navigation fixe ------------------------------------------ */
@@ -208,15 +218,15 @@
 
 /* Tablettes : le header s'élargit, le prénom apparaît, la barre reste. */
 @media (min-width: 600px) {
-  .ms-racine { --ms-haut: 60px; }
+  .ms-racine { --ms-haut: 60px; --ms-barre: calc(65px + env(safe-area-inset-bottom, 0px)); }
   .ms-header { padding: 0 18px; }
-  .ms-marque img { height: 30px; }
+  .ms-marque img { height: 34px; }
   .ms-bonjour { display: inline; }
 }
 
 @media (min-width: 768px) {
   .ms-header { padding: 0 24px; }
-  .ms-contenu { padding-bottom: calc(var(--ms-bas) + 24px); }
+  .ms-contenu { padding-bottom: calc(var(--ms-barre) + 56px + env(safe-area-inset-bottom, 0px)); }
   .ms-barre-lien { min-height: 52px; }
   .ms-barre-icone { width: 24px; height: 24px; }
   .ms-barre-nom { font-size: 11px; }

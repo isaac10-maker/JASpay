@@ -27,6 +27,7 @@ import AdminConfig from './pages/AdminConfig';
 import AdminAnnouncements from './pages/AdminAnnouncements';
 import AdminSurveillance from './pages/AdminSurveillance';
 import Starfield from './components/Starfield';
+import BandeAnnoncesGlobale from './components/BandeAnnoncesGlobale';
 import NotFound from './pages/NotFound';
 import ErrorBoundary from './components/ErrorBoundary';
 
@@ -148,6 +149,11 @@ export default function App() {
             {/* Adresse inconnue */}
             <Route path="*" element={<NotFound />} />
             </Routes>
+
+            {/* La bande d'annonces du coin : montée une fois, valable sur toutes
+                les pages, et masquée d'elle-même sur les écrans de connexion,
+                les pages légales, l'administration et le laboratoire. */}
+            <BandeAnnoncesGlobale />
           </div>
         </BrowserRouter>
       </AuthProvider>

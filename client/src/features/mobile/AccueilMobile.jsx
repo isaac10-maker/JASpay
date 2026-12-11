@@ -34,6 +34,7 @@ import { memo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import decorBandeau from '../../assets/images/stadium/stadium-decor-bandeau.webp';
 import lockup from '../../assets/images/stadium/stadium-lockup.webp';
+import ArcJaspay from '../stadium/ArcJaspay';
 import { Icone } from '../stadium/stadiumIcons';
 import { DESTINATIONS_MOBILE } from '../../components/MobileShell';
 

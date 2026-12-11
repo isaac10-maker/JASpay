@@ -29,7 +29,11 @@
 import { memo } from 'react';
 import { Link } from 'react-router-dom';
 import { DESTINATIONS } from './stadium';
-import logoJaspay from '../../assets/images/stadium/stadium-logo.webp';
+// Même logotype que la bannière et que le header mobile : l'arc vert et blanc,
+// puis « JAS » en blanc et « pay » en vert. L'ancien `stadium-logo.webp` (qui
+// portait un trait bleu sur le J) n'est pas supprimé — il reste dans le
+// dossier si l'ancienne version devait revenir.
+import logoJaspay from '../../assets/images/stadium/stadium-lockup.webp';
 import { Icone, ICONE_DESTINATION } from './stadiumIcons';
 import StadiumNotifications from './StadiumNotifications';
 import StadiumAnnonces from './StadiumAnnonces';
@@ -52,7 +56,7 @@ function StadiumNavigation({
       aria-label="Destinations du stade"
     >
       <Link to="/" className="sd-nav-marque" aria-label="JASpay — accueil">
-        <img src={logoJaspay} alt="JASpay" width="1290" height="200" />
+        <img src={logoJaspay} alt="JASpay" width="480" height="104" />
       </Link>
 
       <ul className="sd-nav-onglets">

@@ -663,3 +663,114 @@ l'enveloppe change. Aucun fichier supprimé.
   non modifié ici pour ne pas toucher aux couleurs validées.
 - Les vues d'administration comportent des tableaux larges : ils défilent
   horizontalement dans leur conteneur, la page ne déborde pas.
+
+---
+
+# Itération 13 — Retours du propriétaire sur la refonte mobile
+
+Quatre demandes, plus deux effets de bord trouvés en vérifiant.
+
+## 1. « Le bouton de déconnexion a disparu de Mon compte »
+
+Exact, et c'était un oubli de l'itération 12 : la déconnexion vivait dans le
+menu de `PageShell`, or ce menu n'est plus rendu sous 1024 px.
+
+- Nouveau `features/mobile/DeconnexionMobile.jsx`, placé en bas de la page
+  **Mes numéros enregistrés**, sous un filet, avec l'adresse du compte.
+- Il appelle `signOut()` du contexte d'authentification — **la même fonction**
+  que le bouton de l'ordinateur, donc `supabase.auth.signOut()`. Aucune règle,
+  aucun appel réseau nouveau.
+- Il est masqué au-dessus de 1024 px (`md:hidden`) : sur ordinateur, le bouton
+  existant reste seul, à sa place.
+- Icône `logout` ajoutée au système premium (porte + flèche sortante, accent
+  lime sur la flèche).
+
+Vérifié : présent à 390 px (358 × 50 px), clic réel → `/login`.
+
+## 2. « Retire le trait bleu du JASpay et mets l'arc vert et blanc »
+
+Le trait bleu venait du mot-symbole `jaspay-wordmark.png` utilisé par le header
+mobile **et** par la barre de l'ordinateur. Trois fichiers portaient ce trait
+(`jaspay-wordmark.png`, `stadium-logo.webp`).
+
+Plutôt que de repeindre une image, les deux barres affichent désormais **le
+lockup de la bannière** (`stadium-lockup.webp`) : l'arc vert et blanc, puis
+« JAS » en blanc et « pay » en vert. C'est un **ajout**, pas un déplacement —
+la bannière garde le sien — mais c'est le même fichier, donc les trois
+« JASpay » de l'application ont rigoureusement la même structure.
+
+- `components/MobileShell.jsx` (header tactile), `components/PageShell.jsx`
+  (barre de l'ordinateur), `features/stadium/StadiumNavigation.jsx` (barre du
+  stade).
+- Les anciens fichiers ne sont pas supprimés.
+- Un composant `ArcJaspay` a aussi été dessiné (SVG, plumes vertes + plume
+  blanche) pour les usages à très petite taille ; la puce du bandeau
+  (`PuceArc`) en dérive.
+
+Vérifié **pixel par pixel** sur le logo rendu, à 390 px et à 1440 px :
+**0 pixel bleu** sur 17 967 pixels opaques.
+
+## 3. « L'étoile du bandeau devient l'arc »
+
+L'étoile SVG est remplacée par `PuceArc` — l'arc du logo, en 11 px — dans
+`StadiumAnnonces`. Son style est renommé `.sd-annonces-arc`.
+
+## 4. « Le message entre comme les annonces des journaux TV »
+
+Nouveau `components/BandeAnnonces.jsx` + `styles/bande-annonces.css` :
+
+- une bande en `position: fixed` — cartouche vert **« ANNONCES DU JOUR »**
+  précédé de l'arc, puis le message qui **entre par la droite**, s'immobilise le
+  temps de se lire, puis laisse la place au suivant toutes les 7 s ;
+- téléphone/tablette : pleine largeur, posée **au-dessus** de la barre du bas ;
+- ordinateur : coin inférieur droit, 420 px ;
+- masquée sur les écrans de connexion, d'inscription, de mot de passe, les pages
+  légales, l'administration et le laboratoire du stade ;
+- `prefers-reduced-motion` : le message reste affiché, sans glissement.
+
+Le ruban fin qui défilait sous le header mobile a été retiré — c'était la
+demande —, mais il est **conservé sur l'accueil de l'ordinateur**, dont la
+direction artistique validée (itération 11) le prévoit. `StadiumAnnonces` est
+donc toujours utilisé, et la bande du coin lit la même source via le nouveau
+hook `useAnnonces` (une seule requête, jamais deux messages contradictoires).
+
+## 5. Deux effets de bord corrigés
+
+1. 🔴 **La bande du coin recouvrait le dernier bouton** des pages courtes
+   (« Se déconnecter », « Enregistrer ce numéro »). Le contenu réserve
+   maintenant la hauteur de la barre **et** de la bande.
+2. 🔴 **La pastille de la cloche masquait l'icône** dans le header mobile (elle
+   était positionnée par rapport au mauvais parent).
+
+## 6. Tests
+
+Nouvelle suite `uitest/verif-identite.mjs` — **22/22** :
+
+| Contrôle | Résultat |
+|---|---|
+| Logo = lockup, 0 pixel bleu (mobile et ordinateur) | 4/4 |
+| Bande du coin présente et entière à 390 / 820 / 1440 px | 3/3 |
+| Animation d'entrée `ba-entree` sur les trois tailles | 3/3 |
+| Aucun bouton masqué par la bande, sur les 5 pages | 5/5 |
+| « Se déconnecter » présent à 390 px et **déconnecte réellement** | 2/2 |
+| Aucun doublon du bouton sur ordinateur | 1/1 |
+| Mouvement réduit : pas de glissement | 1/1 |
+
+Mise à jour des suites existantes (jamais désactivées) :
+
+| Suite | Résultat |
+|---|---|
+| `verif-iteration11` | **40/40** (le contrôle « bandeau fin sous le header » vérifie désormais la bande du coin, dans l'écran) |
+| `verif-responsive` | **213/213** |
+| `verif-responsive-2` | **10/10** |
+| `verif-fond-de-page` | **5/5** (mesure désormais sous la bande **et** la barre) |
+| `verif-iteration9` / `8` / `7` / `5` | 38/38 · 10/10 · 15/15 · 18/18 |
+| `verif-coherence` / `phase3` / `geo-final` / `pages-main` | 4/4 · 9/9 · 40/40 · TOUT EST VERT |
+| ESLint · `npm test` · `vite build` | 0 erreur · 52/52 · OK |
+
+## 7. Ce qui n'a pas été touché
+
+Le bouton « Précédent » du dépôt (contraste) et les migrations 018/019/020
+restent en l'état, comme demandé. Aucune route, aucun droit, aucune règle
+financière, aucune politique RLS, aucune Edge Function modifiée. Aucun fichier
+supprimé.

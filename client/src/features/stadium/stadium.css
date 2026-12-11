@@ -784,7 +784,10 @@
   border-radius: 8px;
 }
 .sd-nav-marque img {
-  height: clamp(20px, 2vw, 28px);
+  /* Le lockup est plus large que l'ancien wordmark à hauteur égale (l'arc
+     occupe de la place) : on le recale pour qu'il garde la même présence
+     optique dans la barre, sans jamais toucher au premier onglet. */
+  height: clamp(22px, 2.1vw, 30px);
   width: auto;
   filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.65));
 }

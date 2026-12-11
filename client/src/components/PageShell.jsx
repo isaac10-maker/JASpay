@@ -5,7 +5,11 @@ import { useAuth } from '../context/AuthContext';
 // mais importe par AUCUN composant. La barre utilisait jaspay-logo-icon.png :
 // 64x35, sans canal alpha, donc un ecran opaque dans la barre de toutes les
 // pages. Le mark sert aux emplacements carres et reduits.
-import jaspayWordmark from '../assets/images/logos/jaspay-wordmark.png';
+// Le logotype « arc vert et blanc + JASpay » est LE MÊME que celui de la
+// bannière d'accueil du stade : plus de trait bleu, plus de deux structures
+// différentes. L'ancien wordmark (`jaspay-wordmark.png`) n'est pas supprimé,
+// il reste disponible si l'ancienne version devait revenir.
+import jaspayLockup from '../assets/images/stadium/stadium-lockup.webp';
 import jaspayMark from '../assets/images/logos/jaspay-mark.png';
 import MenuMarquee from './MenuMarquee';
 import MobileShell from './MobileShell';
@@ -101,11 +105,11 @@ export default function PageShell({ children, maxWidth = 'max-w-7xl' }) {
                     le wordmark reduit a 375 px deviendrait illisible, et le
                     mark garde une proportion carree propre. */}
                 <img
-                  src={jaspayWordmark}
+                  src={jaspayLockup}
                   alt="JASpay"
-                  className="hidden sm:block h-7 w-auto drop-shadow-[0_0_14px_rgba(34,211,238,0.45)]"
-                  width="1290"
-                  height="200"
+                  className="hidden sm:block h-8 w-auto drop-shadow-[0_0_14px_rgba(34,211,238,0.35)]"
+                  width="480"
+                  height="104"
                   decoding="async"
                   // React 18.3 ne connait pas `fetchPriority` (ajout React 19) : il
                   // le passe en attribut inconnu, ce qui declenche un avertissement
