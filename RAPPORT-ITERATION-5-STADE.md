@@ -971,3 +971,42 @@ déjà inopérante hors des champs.
 
 Non-régression : `verif-identite` 37/37, `verif-responsive-2` 10/10,
 `verif-iteration9` 38/38, `npm test` 52/52, ESLint 0, build OK.
+
+---
+
+# Itération 17 — Clic droit bloqué (décision du propriétaire)
+
+« On bloque le clic droit uniquement. »
+
+- `hooks/useAntiCopie.js` réinstalle l'écouteur `contextmenu` : hors champ de
+  saisie, le menu du clic droit ne s'ouvre plus. C'est la porte d'entrée de
+  « Examiner l'élément ».
+- **Rien d'autre n'est ajouté** : F12 et Ctrl+Shift+I ne sont pas interceptés,
+  conformément au « uniquement ». Un test le vérifie explicitement.
+- Le reste de la protection est inchangé : `user-select: none`, blocage de
+  Ctrl/Cmd + C, X et A hors champ, blocage du glisser-déposer.
+- **Exception maintenue** : dans un champ de saisie, le clic droit reste
+  possible — sans quoi on ne peut plus coller un identifiant de compte
+  bookmaker, ni utiliser un gestionnaire de mots de passe.
+
+Rappel honnête, consigné aussi dans le code : ce n'est pas une sécurité. Les
+outils de développement restent accessibles par le menu du navigateur, et le
+code envoyé au navigateur reste lisible. C'est une gêne pour un curieux.
+
+## Tests
+
+`uitest/verif-anti-copie.mjs` — **12/12** :
+
+| Contrôle | Résultat |
+|---|---|
+| Le clic droit est bloqué sur la page | PASS |
+| Le clic droit est bloqué aussi sur un lien | PASS |
+| F12 n'est pas intercepté | PASS |
+| Ctrl+Shift+I n'est pas intercepté | PASS |
+| Même en forçant une sélection, il n'y a rien à copier | PASS |
+| Un glisser de souris ne sélectionne rien | PASS |
+| Ctrl+A et Ctrl+C bloqués hors champ | PASS |
+| Champs de saisie toujours normaux (sélection, Ctrl+A, coller) | PASS ×3 |
+
+Non-régression : `verif-identite` 37/37, `verif-responsive-2` 10/10,
+`verif-iteration9` 38/38, `npm test` 52/52, ESLint 0, build OK.

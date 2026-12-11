@@ -8,13 +8,20 @@
  *   · Ctrl+C / Cmd+C, Ctrl+X / Cmd+X, Ctrl+A / Cmd+A hors champ de saisie ;
  *   · le glisser-déposer d'un texte sélectionné.
  *
- * LE CLIC DROIT, LUI, EST CONSERVÉ. Il avait été bloqué dans un premier temps,
- * au motif qu'il sert à « Copier » — mais c'était une erreur : le menu
- * contextuel sert aussi à ouvrir un lien dans un nouvel onglet, à recharger, à
- * revenir en arrière ou à zoomer. Le supprimer abîmait la navigation sans rien
- * protéger de plus : comme aucun texte n'est sélectionnable (`user-select: none`
- * dans `index.css`), l'entrée « Copier » du menu est de toute façon inopérante
- * hors des champs de saisie.
+ * LE CLIC DROIT EST BLOQUÉ (décision du propriétaire) : il ouvre le menu qui
+ * donne accès à « Examiner l'élément », première porte vers les outils de
+ * développement. C'est le SEUL blocage ajouté pour ce motif — les raccourcis
+ * F12 et Ctrl+Shift+I ne sont pas interceptés, comme demandé (« uniquement le
+ * clic droit »).
+ *
+ * ⚠ Ce n'est pas une sécurité : les outils de développement restent accessibles
+ * par le menu du navigateur, et le code envoyé au navigateur est de toute façon
+ * lisible. C'est une gêne pour un curieux, rien de plus — et c'est bien ainsi
+ * que c'est demandé.
+ *
+ * Exception maintenue : dans un champ de saisie, le clic droit reste possible,
+ * sinon on ne peut plus coller un identifiant de compte bookmaker ni utiliser
+ * un gestionnaire de mots de passe.
  *
  * PAS coupé, volontairement :
  *   · la saisie dans les champs (dépôt, retrait, numéros, connexion) : on doit
@@ -56,6 +63,12 @@ export function useAntiCopie() {
       e.preventDefault();
     };
 
+    // Le clic droit hors champ de saisie : il ouvre « Examiner l'élément ».
+    const surMenuContextuel = (e) => {
+      if (estChampSaisie(e.target)) return;
+      e.preventDefault();
+    };
+
     // Le glisser-déposer d'une sélection est une autre façon de sortir le texte.
     const surGlisser = (e) => {
       if (estChampSaisie(e.target)) return;
@@ -63,10 +76,12 @@ export function useAntiCopie() {
     };
 
     document.addEventListener('keydown', surTouche);
+    document.addEventListener('contextmenu', surMenuContextuel);
     document.addEventListener('dragstart', surGlisser);
 
     return () => {
       document.removeEventListener('keydown', surTouche);
+      document.removeEventListener('contextmenu', surMenuContextuel);
       document.removeEventListener('dragstart', surGlisser);
     };
   }, []);
