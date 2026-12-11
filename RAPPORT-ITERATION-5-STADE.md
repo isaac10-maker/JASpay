@@ -919,3 +919,55 @@ les quatre cadrages d'ordinateur.
 Série complète : `verif-responsive` 213/213, `verif-anti-copie` 8/8,
 `verif-fond-de-page` 5/5, itérations 9 / 8 / 7 / 5 → 38/38 · 10/10 · 15/15 ·
 18/18, ESLint 0, `npm test` 52/52, build OK.
+
+---
+
+# Itération 16 — Le clic droit est rétabli
+
+« Je peux savoir pourquoi mon clic droit ne marche plus sur le site ? »
+
+Parce que je l'avais bloqué, et c'était une erreur.
+
+## Ce qui avait été fait, et pourquoi c'était faux
+
+Dans `hooks/useAntiCopie.js`, pour empêcher la copie, j'avais supprimé le menu
+contextuel :
+
+```js
+document.addEventListener('contextmenu', (e) => {
+  if (estChampSaisie(e.target)) return;
+  e.preventDefault();   // ← supprimait le menu du clic droit partout
+});
+```
+
+Le raisonnement était « le clic droit sert à Copier ». Il était incomplet : ce
+menu sert aussi à **ouvrir un lien dans un nouvel onglet**, à recharger, à
+revenir en arrière, à zoomer, à inspecter. Le supprimer abîmait la navigation
+sans rien protéger de plus — car de toute façon **aucun texte n'est
+sélectionnable** (`user-select: none`), donc l'entrée « Copier » du menu était
+déjà inopérante hors des champs.
+
+## Ce qui est fait
+
+- L'écouteur `contextmenu` est **retiré** : le clic droit fonctionne partout,
+  sur la page comme sur les liens.
+- La protection anti-copie reste entière : `user-select: none`, blocage de
+  Ctrl/Cmd + C, X et A hors champ, et blocage du glisser-déposer d'une
+  sélection.
+- Les champs de saisie restent normaux (sélection, Ctrl+A, coller).
+
+## Tests
+
+`uitest/verif-anti-copie.mjs` — **10/10** (2 contrôles ajoutés, 1 retourné) :
+
+| Contrôle | Résultat |
+|---|---|
+| Le clic droit fonctionne sur la page | PASS |
+| Le clic droit fonctionne aussi sur un lien | PASS |
+| Même en forçant une sélection, il n'y a rien à copier | PASS (0 caractère) |
+| Un glisser de souris ne sélectionne rien | PASS |
+| Ctrl+A et Ctrl+C bloqués hors champ | PASS |
+| Champs de saisie toujours normaux (sélection, Ctrl+A, coller) | PASS |
+
+Non-régression : `verif-identite` 37/37, `verif-responsive-2` 10/10,
+`verif-iteration9` 38/38, `npm test` 52/52, ESLint 0, build OK.

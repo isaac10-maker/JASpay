@@ -6,8 +6,15 @@
  * ===========================================================================
  * Coupé :
  *   · Ctrl+C / Cmd+C, Ctrl+X / Cmd+X, Ctrl+A / Cmd+A hors champ de saisie ;
- *   · le menu contextuel du clic droit (il ne sert ici qu'à « Copier ») ;
  *   · le glisser-déposer d'un texte sélectionné.
+ *
+ * LE CLIC DROIT, LUI, EST CONSERVÉ. Il avait été bloqué dans un premier temps,
+ * au motif qu'il sert à « Copier » — mais c'était une erreur : le menu
+ * contextuel sert aussi à ouvrir un lien dans un nouvel onglet, à recharger, à
+ * revenir en arrière ou à zoomer. Le supprimer abîmait la navigation sans rien
+ * protéger de plus : comme aucun texte n'est sélectionnable (`user-select: none`
+ * dans `index.css`), l'entrée « Copier » du menu est de toute façon inopérante
+ * hors des champs de saisie.
  *
  * PAS coupé, volontairement :
  *   · la saisie dans les champs (dépôt, retrait, numéros, connexion) : on doit
@@ -49,11 +56,6 @@ export function useAntiCopie() {
       e.preventDefault();
     };
 
-    const surMenuContextuel = (e) => {
-      if (estChampSaisie(e.target)) return;
-      e.preventDefault();
-    };
-
     // Le glisser-déposer d'une sélection est une autre façon de sortir le texte.
     const surGlisser = (e) => {
       if (estChampSaisie(e.target)) return;
@@ -61,12 +63,10 @@ export function useAntiCopie() {
     };
 
     document.addEventListener('keydown', surTouche);
-    document.addEventListener('contextmenu', surMenuContextuel);
     document.addEventListener('dragstart', surGlisser);
 
     return () => {
       document.removeEventListener('keydown', surTouche);
-      document.removeEventListener('contextmenu', surMenuContextuel);
       document.removeEventListener('dragstart', surGlisser);
     };
   }, []);
