@@ -75,59 +75,54 @@
   align-items: center;
   overflow: hidden;
   min-width: 0;
-  padding: 0 10px;
 }
 
-.sd-annonces-message {
-  display: block;
+/* La piste : toutes les annonces sur une seule ligne, en double, qui glisse de
+   la moitié de sa largeur puis reprend. Le défilement est donc continu. */
+.sd-annonces-piste {
+  display: flex;
   width: max-content;
-  max-width: none;
+  align-items: center;
+  gap: clamp(28px, 4vw, 64px);
+  padding: 0 14px;
+  animation: sd-annonces-defile var(--sd-annonces-duree, 30s) linear infinite;
+}
+
+@keyframes sd-annonces-defile {
+  from { transform: translate3d(0, 0, 0); }
+  to   { transform: translate3d(-50%, 0, 0); }
+}
+
+.sd-annonces-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   white-space: nowrap;
   font-size: clamp(0.66rem, 0.8vw, 0.8rem);
-  line-height: 1.2;
+  line-height: 1.25;
   color: rgba(255, 255, 255, 0.86);
-  /* Le geste : entrée par la droite, sortie par la gauche, sous le cartouche. */
-  animation: sd-annonces-entree 9s cubic-bezier(0.33, 0, 0.3, 1) both;
 }
 
-/* Le texte part hors de la fenêtre à droite, s'arrête pour être lu, puis sort
-   par la gauche où le cartouche le masque. */
-@keyframes sd-annonces-entree {
-  0% {
-    transform: translateX(100%);
-    opacity: 0.2;
-  }
-  18% {
-    transform: translateX(0);
-    opacity: 1;
-  }
-  78% {
-    transform: translateX(0);
-    opacity: 1;
-  }
-  100% {
-    transform: translateX(-100%);
-  }
+/* L'arc du logo, en guise de puce : c'est lui qui précède chaque message. */
+.sd-annonces-arc {
+  flex: 0 0 auto;
+  display: block;
 }
 
-/* Message plus large que la fenêtre : il TRAVERSE entièrement, sinon sa fin ne
-   serait jamais lue. La vitesse est proportionnelle à la longueur du texte. */
-.sd-annonces-message--large {
-  animation: sd-annonces-traversee var(--sd-annonces-traversee, 16s) linear both;
+.sd-annonces-puce {
+  color: rgba(0, 217, 255, 0.45);
+  margin-left: 6px;
 }
 
-@keyframes sd-annonces-traversee {
-  /* Le message part ENTIÈREMENT à droite : il entre donc vraiment de sous le
-     bord de la fenêtre, et non au milieu de sa phrase. */
-  from { transform: translateX(100%); }
-  to   { transform: translateX(calc(-100% - 16px)); }
-}
-
-/* Mouvement réduit : le message ne glisse pas, il est simplement là. */
-.sd-annonces-message--fixe {
+/* Sans mouvement : la piste ne défile pas, les messages s'affichent à plat. */
+.sd-annonces-piste--fige {
   animation: none;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  width: 100%;
+  padding: 3px 12px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sd-annonces-message { animation: none; }
+  .sd-annonces-piste { animation: none; flex-wrap: wrap; width: 100%; padding: 3px 12px; }
 }

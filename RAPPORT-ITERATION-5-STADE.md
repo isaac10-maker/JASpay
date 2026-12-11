@@ -861,3 +861,61 @@ la saisie, elle, fonctionne toujours.
 Le bouton « Précédent » du dépôt et les migrations 018/019/020 restent en
 l'état. Aucune route, aucun droit, aucune règle financière, aucune politique
 RLS, aucune Edge Function modifiée. Aucun fichier métier supprimé.
+
+---
+
+# Itération 15 — « Le message ne défile carrément plus »
+
+Bug réel, introduit à l'itération 14. Cause et correction.
+
+## Ce qui s'était passé
+
+En voulant faire « entrer » le message, j'avais remplacé le ruban continu par
+une animation d'entrée unique (`animation-iteration-count: 1`). Conséquence :
+
+- quand la source ne renvoie **qu'un seul** message — le cas courant, la table
+  `announcements` ne contient souvent qu'une ligne de type `marquee` —, le texte
+  entre, s'immobilise, ressort, et **plus rien** : le bandeau reste vide
+  définitivement ;
+- même avec deux messages, chaque texte apparaissait puis disparaissait, au lieu
+  de défiler.
+
+Mesure du défaut avant correction : à 2, 6, 9 et 12 secondes, la position du
+texte restait figée à `-531 px`, c'est-à-dire entièrement hors de la fenêtre.
+
+## Ce qui est fait
+
+Retour à une **piste continue**, avec le geste demandé conservé :
+
+- les messages sont posés sur une seule ligne, **en double** ;
+- la piste glisse de la moitié de sa largeur puis reprend : quand la première
+  copie est sortie, la seconde est exactement à sa place. Défilement **continu**,
+  sans trou, sans redémarrage visible, et **sans fin** ;
+- la piste commence **sous le cartouche** « JASpay » (opaque, au-dessus dans
+  l'empilement) : le message continue donc de **disparaître sous lui** ;
+- l'arc vert et blanc reste devant **chaque** message ;
+- `prefers-reduced-motion` : plus de défilement, les messages s'affichent à plat.
+
+Mesuré après correction, à 390 px et à 1440 px : la position avance de ~78 px
+toutes les 1,5 s, l'animation est en `infinite`, et **20 secondes plus tard un
+message est toujours affiché**.
+
+## Tests ajoutés pour que ce bug ne revienne pas
+
+Dans `uitest/verif-identite.mjs` — **37/37** :
+
+| Contrôle | Résultat |
+|---|---|
+| Le bandeau avance vraiment (position qui change) | PASS |
+| **20 s plus tard, un message est encore affiché** | PASS |
+| **20 s plus tard, l'animation tourne toujours** | PASS |
+| Le message passe sous le cartouche (3 tailles) | PASS |
+| L'arc précède chaque message (3 tailles) | PASS |
+| Mouvement réduit : aucune animation | PASS |
+
+Et dans `verif-iteration11` : `40/40`, dont « le bandeau défile » restauré sur
+les quatre cadrages d'ordinateur.
+
+Série complète : `verif-responsive` 213/213, `verif-anti-copie` 8/8,
+`verif-fond-de-page` 5/5, itérations 9 / 8 / 7 / 5 → 38/38 · 10/10 · 15/15 ·
+18/18, ESLint 0, `npm test` 52/52, build OK.
